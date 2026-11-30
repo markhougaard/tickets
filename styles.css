@@ -58,3 +58,16 @@
 .tickets-ready .tickets-ready-icon.is-unblocks {
 	margin-inline-end: 2px;
 }
+
+/* Ticket types. task and chore stay in the line's own colour. */
+.tickets-ready .tickets-ready-icon.is-bug {
+	color: var(--color-red);
+}
+
+.tickets-ready .tickets-ready-icon.is-feature {
+	color: var(--text-accent);
+}
+
+.tickets-ready .tickets-ready-icon.is-epic {
+	color: var(--color-orange);
+}

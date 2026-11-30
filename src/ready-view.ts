@@ -6,6 +6,15 @@ import { filterTickets, shortId, type TicketInfo } from './format';
 
 export const READY_VIEW = 'tickets-ready';
 
+// tk's ticket types as Lucide icons; any other type is shown as a word.
+const TYPE_ICONS: Record<string, string> = {
+	bug: 'bug',
+	feature: 'sparkles',
+	epic: 'mountain',
+	task: 'circle',
+	chore: 'wrench',
+};
+
 export type ReadyItem = TicketInfo & { unblocks: number };
 
 export interface ReadySource {
@@ -91,10 +100,15 @@ export class ReadyView extends ItemView {
 			const body = self.createDiv({ cls: 'tickets-ready-body' });
 			body.createDiv({ cls: 'tickets-ready-title', text: t.title || t.id });
 			const meta = body.createDiv({ cls: 'tickets-ready-meta' });
+			const typeIcon = TYPE_ICONS[t.type];
+			if (typeIcon) {
+				icon(meta, typeIcon, t.type, `is-type is-${t.type}`);
+				meta.appendText(' ');
+			}
 			const prio = meta.createSpan({ text: `P${t.priority}` });
 			if (t.priority <= 1) prio.addClass('is-urgent');
 			meta.appendText(` · ${shortId(t.id)}`);
-			if (t.type) meta.appendText(` · ${t.type}`);
+			if (t.type && !typeIcon) meta.appendText(` · ${t.type}`);
 			const n = t.deps.length;
 			if (n) {
 				meta.appendText(` · ${n} dep${n === 1 ? '' : 's'} `);
@@ -114,6 +128,6 @@ export class ReadyView extends ItemView {
 }
 
 function icon(parent: HTMLElement, name: string, label: string, cls = ''): void {
-	const el = parent.createSpan({ cls: `tickets-ready-icon ${cls}`.trim(), attr: { 'aria-label': label } });
+	const el = parent.createSpan({ cls: `tickets-ready-icon ${cls}`.trim(), attr: { 'aria-label': label, title: label } });
 	setIcon(el, name);
 }
