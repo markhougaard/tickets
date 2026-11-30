@@ -12,7 +12,7 @@ class TFile extends TAbstractFile { get extension() { return this.name.split('.'
 class TFolder extends TAbstractFile {}
 const notices = [];
 class Notice { constructor(m) { notices.push(m); } }
-class Plugin { constructor(app) { this.app = app; this.commands = {}; } async loadData() { return process.env.SETTINGS ? JSON.parse(process.env.SETTINGS) : null; } async saveData() {} addCommand(c) { this.commands[c.id] = c; } addSettingTab() {} registerEvent() {} register() {} registerView() {} addRibbonIcon() { return {}; } }
+class Plugin { constructor(app) { this.app = app; this.commands = {}; } async loadData() { return process.env.SETTINGS ? JSON.parse(process.env.SETTINGS) : null; } async saveData() {} addCommand(c) { this.commands[c.id] = c; } addSettingTab() {} registerEvent() {} register() {} registerView() {} addRibbonIcon() { return {}; } registerHoverLinkSource() {} registerDomEvent() {} }
 class PluginSettingTab { constructor(app, plugin) { this.app = app; this.plugin = plugin; } }
 class Setting {}
 function parseYaml(s) { const o = {}; for (const l of s.split('\n')) { const m = l.match(/^(\w[\w-]*):\s*(.*)$/); if (!m) continue; let v = m[2]; if (/^\[.*\]$/.test(v)) v = v.slice(1, -1).split(',').map((x) => x.trim()).filter(Boolean); else if (/^\d+$/.test(v)) v = Number(v); o[m[1]] = v; } return o; }
@@ -56,9 +56,10 @@ const app = {
       if (!process.env.NO_LINK_UPDATE) for (const [p, o] of files) o.text = o.text.replace(/\[\[([^\]|#]+)((?:#[^\]|]*)?)(\|[^\]]*)?\]\]/g, (m, lp, sub, al) => ([old, old.replace(/\.md$/, ''), old.split('/').pop().replace(/\.md$/, '')].includes(lp) ? `[[${f.basename}${sub}${al || ''}]]` : m));
       for (const h of handlers.rename) h(f, old); },
   },
-  workspace: { onLayoutReady: (fn) => fn(), getActiveFile: () => null, getLeavesOfType: () => [] },
+  workspace: { onLayoutReady: (fn) => fn(), getActiveFile: () => null, getLeavesOfType: () => [], on: () => ({}) },
 };
 global.window = { setTimeout: () => 0, clearTimeout: () => {} };
+global.document = {};
 const put = (p, t) => { files.set(p, { file: new TFile(p), text: t }); };
 
 class Editor { constructor(f, lines, from, to) { this.f = f; this.lines = lines; this.from = from; this.to = to || from; }

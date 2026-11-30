@@ -16,7 +16,7 @@
  *
  * No Node APIs, so it runs on mobile too.
  */
-import { Editor, MarkdownView, Notice, Plugin, TAbstractFile, TFile, normalizePath, parseYaml } from 'obsidian';
+import { Editor, Keymap, MarkdownView, Notice, Plugin, TAbstractFile, TFile, normalizePath, parseYaml } from 'obsidian';
 import {
 	CHECKBOX, CHECKBOX_LINK, LINK, LIST_ITEM, STATUSES, TYPES,
 	TicketInfo, addDep, blockedTickets, buildTicket, depLoop, cleanTitle, flowList, getField, indentOf, inlineLists, lineContent, readyTickets, setField, splitFm, ticketInfo, titleOf, unblockCounts,
@@ -26,6 +26,9 @@ import { READY_VIEW, ReadyView, type ListItem, type TicketLists } from './ready-
 import { DEFAULT_SETTINGS, TicketsSettings, TicketsSettingTab, isValidPrefix, sanitize } from './settings';
 
 type BoxState = Map<string, boolean>; // ticketPath -> checked
+
+const HOVER_SOURCE = 'tickets';
+const PILL_KEYS = new Set(['deps', 'links']);
 
 export default class TicketsPlugin extends Plugin {
 	settings!: TicketsSettings;
@@ -107,6 +110,12 @@ export default class TicketsPlugin extends Plugin {
 			callback: () => void this.enqueue(() => this.backfillAliases()),
 		});
 
+		// Ticket IDs under deps / links in the Properties panel open their ticket on click and
+		// preview on hover (Settings > Page preview > Tickets). The file keeps plain IDs for tk.
+		this.registerHoverLinkSource(HOVER_SOURCE, { display: 'Tickets', defaultMod: true });
+		this.registerDomEvent(document, 'click', (evt) => this.onPillClick(evt), { capture: true });
+		this.registerDomEvent(document, 'mouseover', (evt) => this.onPillHover(evt));
+
 		this.app.workspace.onLayoutReady(() => {
 			this.registerEvent(this.app.vault.on('rename', (file: TAbstractFile, oldPath: string) => {
 				const oldDir = oldPath.includes('/') ? oldPath.slice(0, oldPath.lastIndexOf('/')) : '';
@@ -118,6 +127,15 @@ export default class TicketsPlugin extends Plugin {
 					this.boxState.delete(oldPath);
 				}
 			}));
+			// Mark note views that show a ticket, so styles.css can style their dep pills as links.
+			const markTickets = () => {
+				for (const leaf of this.app.workspace.getLeavesOfType('markdown')) {
+					if (leaf.view instanceof MarkdownView) leaf.view.containerEl.toggleClass('tickets-is-ticket', this.inFolder(leaf.view.file));
+				}
+			};
+			this.registerEvent(this.app.workspace.on('file-open', markTickets));
+			this.registerEvent(this.app.workspace.on('layout-change', markTickets));
+			markTickets();
 			this.registerEvent(this.app.vault.on('delete', (file: TAbstractFile) => {
 				if (this.inFolder(file)) this.refreshReady();
 			}));
@@ -160,6 +178,45 @@ export default class TicketsPlugin extends Plugin {
 		const unblocks = unblockCounts(all);
 		const add = (t: TicketInfo & { openDeps?: string[] }): ListItem => ({ ...t, openDeps: t.openDeps ?? [], unblocks: unblocks.get(t.id) ?? 0 });
 		return { ready: readyTickets(all).map(add), blocked: blockedTickets(all).map(add) };
+	}
+
+	// ---------- clickable dep pills ----------
+
+	// The ticket a Properties-panel pill under deps or links names, with the note it's shown in.
+	pillTicket(evt: MouseEvent): { ticket: TFile; pill: HTMLElement; source: TFile; view: MarkdownView } | null {
+		const target = evt.target;
+		if (!(target instanceof HTMLElement)) return null;
+		const pill = target.closest<HTMLElement>('.multi-select-pill-content');
+		const key = pill?.closest('.metadata-property')?.getAttribute('data-property-key');
+		if (!pill || !key || !PILL_KEYS.has(key)) return null;
+		for (const leaf of this.app.workspace.getLeavesOfType('markdown')) {
+			const view = leaf.view;
+			if (!(view instanceof MarkdownView) || !view.containerEl.contains(pill) || !this.inFolder(view.file)) continue;
+			const ticket = this.resolveTicket((pill.textContent ?? '').trim(), view.file.path);
+			return ticket ? { ticket, pill, source: view.file, view } : null;
+		}
+		return null;
+	}
+
+	onPillClick(evt: MouseEvent): void {
+		const hit = this.pillTicket(evt);
+		if (!hit) return;
+		evt.preventDefault();
+		evt.stopPropagation();
+		void this.app.workspace.getLeaf(Keymap.isModEvent(evt)).openFile(hit.ticket);
+	}
+
+	onPillHover(evt: MouseEvent): void {
+		const hit = this.pillTicket(evt);
+		if (!hit) return;
+		this.app.workspace.trigger('hover-link', {
+			event: evt,
+			source: HOVER_SOURCE,
+			hoverParent: hit.view,
+			targetEl: hit.pill,
+			linktext: hit.ticket.path,
+			sourcePath: hit.source.path,
+		});
 	}
 
 	// ---------- add dependency / start ticket ----------

@@ -91,6 +91,11 @@ P0 and P1 are highlighted. Colours come from the theme, so they follow light and
 Each works on the ticket open in the editor, or, from any other note, on the ticket linked on
 the cursor's line, such as a checklist item.
 
+In a ticket's properties, the IDs under `deps` and `links` work as links: a click opens the
+ticket, and holding Cmd (Ctrl on Windows and Linux) while hovering shows a preview, which
+**Settings → Page preview → Tickets** can change. The file keeps plain IDs, so `tk` reads it
+as before.
+
 ### A Kanban board with Bases
 
 Obsidian 1.14 and later can show tickets as a Kanban board, with one column per status.

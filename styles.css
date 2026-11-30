@@ -90,3 +90,16 @@
 	font-family: var(--font-monospace);
 	font-size: var(--font-ui-smaller);
 }
+
+/* In a ticket, the IDs under deps and links are links to other tickets. */
+.tickets-is-ticket .metadata-property[data-property-key="deps"] .multi-select-pill-content,
+.tickets-is-ticket .metadata-property[data-property-key="links"] .multi-select-pill-content {
+	color: var(--link-color);
+	cursor: var(--cursor-link);
+}
+
+.tickets-is-ticket .metadata-property[data-property-key="deps"] .multi-select-pill-content:hover,
+.tickets-is-ticket .metadata-property[data-property-key="links"] .multi-select-pill-content:hover {
+	color: var(--link-color-hover);
+	text-decoration: underline;
+}
