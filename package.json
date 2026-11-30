@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-tickets",
-	"version": "0.1.0",
+	"version": "1.0.0",
 	"description": "Obsidian plugin: turn checklist items and notes into tk-compatible tickets, and keep checkboxes in sync with ticket status.",
 	"main": "main.js",
 	"type": "module",
