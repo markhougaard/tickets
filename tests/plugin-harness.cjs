@@ -107,6 +107,22 @@ class Editor { constructor(f, lines, from, to) { this.f = f; this.lines = lines;
   await fire(files.get(closedTicket).file);
   await plugin.reconcileAll(true); await plugin.backfillAliases();
 
+  // 10. quotes and callouts (kept last so the IDs above don't change): checklist selection in a
+  // callout with a description and a nested quote, a plain callout line, the callout title
+  // refused, then tick -> ticket closes and ticket reopened -> box unticks.
+  const create = (e, f) => (plugin.commands['create-tickets-from-checklist'] || plugin.commands['create-from-selection']).editorCallback(e, { file: f });
+  put('Callout.md', '');
+  const cf = files.get('Callout.md').file;
+  ed = new Editor(cf, ['> [!todo] Weekend', '> - [ ] Order paint', '>   two coats', '> > - [x] Nested quote item', '> Call the plumber'], { line: 0, ch: 0 }, { line: 3, ch: 5 });
+  create(ed, cf); await flush();
+  ed.from = ed.to = { line: 4, ch: 4 }; create(ed, cf); await flush();
+  ed.from = ed.to = { line: 0, ch: 4 }; create(ed, cf); await flush();
+  files.get('Callout.md').text = ed.lines.join('\n'); await fire(cf); // first sighting
+  files.get('Callout.md').text = files.get('Callout.md').text.replace('> - [ ] [[', '> - [x] [['); await fire(cf);
+  const paint = [...files.keys()].find((p) => p.startsWith('Tickets/') && files.get(p).text.includes('# Order paint'));
+  const calloutAfterTick = files.get(paint).text.match(/status: .*/)[0];
+  files.get(paint).text = files.get(paint).text.replace('status: closed', 'status: open'); await fire(files.get(paint).file);
+
   const out = {}; for (const [p, e] of [...files].sort()) out[p] = e.text;
-  console.log(JSON.stringify({ afterTick, files: out, notices: notices.map((n) => n.replace(/^(tk bridge|Tickets): /, 'PREFIX: ')) }, null, 1));
+  console.log(JSON.stringify({ afterTick, calloutAfterTick, files: out, notices: notices.map((n) => n.replace(/^(tk bridge|Tickets): /, 'PREFIX: ')) }, null, 1));
 })().catch((e) => { console.error(e); process.exit(1); });

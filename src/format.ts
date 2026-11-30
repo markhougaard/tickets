@@ -8,15 +8,21 @@
 export const TYPES = ['bug', 'feature', 'task', 'epic', 'chore'] as const;
 export const STATUSES = ['open', 'in_progress', 'closed'] as const;
 
+// What may come before a list marker: blockquote or callout markers ("> ", "> > ") and
+// indentation. Matched as part of the indent, so a rewritten line keeps its "> ".
+const LEAD = /(?:\s*>\s?)*\s*/.source;
+
 // `- [x] [[target#sub|alias]] ...`: the checkbox text must START with the link.
 // Groups: 1 = prefix up to "[", 2 = mark, 3 = "] ", 4 = link target, 5 = #sub, 6 = |alias
-export const CHECKBOX_LINK = /^(\s*(?:[-*+]|\d+[.)]) \[)(.)(\] +)\[\[([^\]|#]+)(#[^\]|]*)?(\|[^\]]*)?\]\]/;
+export const CHECKBOX_LINK = new RegExp(
+	`^(${LEAD}${/(?:[-*+]|\d+[.)]) \[/.source})${/(.)(\] +)\[\[([^\]|#]+)(#[^\]|]*)?(\|[^\]]*)?\]\]/.source}`,
+);
 // Any wikilink or embed. Groups: 1 = "!" or "", 2 = target, 3 = #sub, 4 = |alias
 export const LINK = /(!?)\[\[([^\]|#]+)(#[^\]|]*)?(\|[^\]]*)?\]\]/g;
-// Groups: 1 = indent, 2 = bullet, 3 = mark, 4 = text
-export const CHECKBOX = /^(\s*)([-*+]|\d+[.)]) \[(.)\] +(.*)$/;
-// Groups: 1 = indent, 2 = bullet, 3 = text
-export const LIST_ITEM = /^(\s*)([-*+]|\d+[.)])[ \t]+(.*)$/;
+// Groups: 1 = indent (with any "> "), 2 = bullet, 3 = mark, 4 = text
+export const CHECKBOX = new RegExp(`^(${LEAD})${/([-*+]|\d+[.)]) \[(.)\] +(.*)$/.source}`);
+// Groups: 1 = indent (with any "> "), 2 = bullet, 3 = text
+export const LIST_ITEM = new RegExp(`^(${LEAD})${/([-*+]|\d+[.)])[ \t]+(.*)$/.source}`);
 
 export interface TicketFields {
 	id: string;
@@ -35,12 +41,12 @@ export interface TicketFields {
 
 // A line's text without its indent, list marker and checkbox.
 export function lineContent(line: string): string {
-	return line.replace(/^\s*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[.\][ \t]+)?/, '');
+	return line.replace(new RegExp(`^${LEAD}${/(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[.\][ \t]+)?/.source}`), '');
 }
 
 // Leading whitespace of a string.
 export function indentOf(s: string): string {
-	return (s.match(/^\s*/) ?? [''])[0] ?? '';
+	return (s.match(new RegExp(`^${LEAD}`)) ?? [''])[0] ?? '';
 }
 
 // ---------- text helpers (line-based, to match tk's own parser) ----------

@@ -191,13 +191,14 @@ export default class TicketsPlugin extends Plugin {
 			}
 
 			if (!CHECKBOX.test(line)) {
-				const trimmed = line.trim();
-				if (!trimmed) return void new Notice('Nothing to turn into a ticket on this line');
-				if (/^#{1,6}\s/.test(trimmed)) return void new Notice("Headings aren't turned into tickets");
+				const indent = indentOf(line); // includes any "> " of a quote or callout
+				const rest = line.slice(indent.length).trim();
+				if (!rest) return void new Notice('Nothing to turn into a ticket on this line');
+				if (/^#{1,6}\s/.test(rest)) return void new Notice("Headings aren't turned into tickets");
+				if (/^\[![^\]]*\]/.test(rest)) return void new Notice("Callout titles aren't turned into tickets");
 				const m = line.match(LIST_ITEM);
-				const indent = indentOf(line);
 				const bullet = m ? m[2] : '-';
-				const text = m ? (m[3] ?? '') : trimmed;
+				const text = m ? (m[3] ?? '') : rest;
 				if (text.startsWith('[[')) return void new Notice('This line already starts with a link');
 				const title = cleanTitle(text);
 				if (!title) return void new Notice('Nothing to turn into a ticket on this line');

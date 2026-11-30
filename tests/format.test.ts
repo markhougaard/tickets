@@ -109,6 +109,15 @@ describe('text helpers', () => {
 		assert.equal(indentOf('\t  x'), '\t  ');
 		assert.equal(indentOf('x'), '');
 	});
+
+	it('lineContent and indentOf treat quote and callout markers as indent', () => {
+		assert.equal(lineContent('> - [ ] Order paint'), 'Order paint');
+		assert.equal(lineContent('> > 2. [x] Nested'), 'Nested');
+		assert.equal(lineContent('> plain'), 'plain');
+		assert.equal(indentOf('>   two coats'), '>   ');
+		assert.equal(indentOf('> > - x'), '> > ');
+		assert.equal(indentOf('  >- x'), '  >');
+	});
 });
 
 describe('line patterns', () => {
@@ -130,6 +139,17 @@ describe('line patterns', () => {
 		const m = '\t12. [X] Text here'.match(CHECKBOX);
 		assert.deepEqual(m?.slice(1), ['\t', '12.', 'X', 'Text here']);
 		assert.equal('- [] nope'.match(CHECKBOX), null);
+	});
+
+	it('patterns accept items inside quotes and callouts, keeping the "> " in the indent', () => {
+		assert.deepEqual('> - [ ] Order paint'.match(CHECKBOX)?.slice(1), ['> ', '-', ' ', 'Order paint']);
+		assert.deepEqual('> >   * [x] Deep'.match(CHECKBOX)?.slice(1), ['> >   ', '*', 'x', 'Deep']);
+		const m = '> - [x] [[tix-a1b2|Fix it]]'.match(CHECKBOX_LINK);
+		assert.equal(m?.[1], '> - [');
+		assert.equal(m?.[4], 'tix-a1b2');
+		assert.deepEqual('>1. item'.match(LIST_ITEM)?.slice(1), ['>', '1.', 'item']);
+		assert.equal('> [!todo] Weekend'.match(CHECKBOX), null);
+		assert.equal('> plain'.match(LIST_ITEM), null);
 	});
 
 	it('LIST_ITEM splits plain list items', () => {

@@ -43,9 +43,25 @@ describe('plugin on a fake vault', () => {
 		assert.deepEqual(run(null, false), run(null));
 	});
 
+	it('quotes and callouts: tickets from checklist items, "> " kept, sync both ways', () => {
+		const out = run(null) as { calloutAfterTick: string; files: Record<string, string>; notices: string[] };
+		const lines = (out.files['Callout.md'] ?? '').split('\n');
+		assert.equal(lines[0], '> [!todo] Weekend');
+		assert.match(lines[1] ?? '', /^> - \[ \] \[\[tix-[a-z0-9]{4}\|Order paint\]\]$/); // ticked, then unticked by reopening
+		assert.equal(lines[2], '>   two coats');
+		assert.match(lines[3] ?? '', /^> > - \[x\] \[\[tix-[a-z0-9]{4}\|Nested quote item\]\]$/);
+		assert.match(lines[4] ?? '', /^> - \[ \] \[\[tix-[a-z0-9]{4}\|Call the plumber\]\]$/);
+		assert.equal(out.calloutAfterTick, 'status: closed');
+		const ticket = (title: string) => Object.values(out.files).find((t) => t.includes(`# ${title}\n`)) ?? '';
+		assert.match(ticket('Order paint'), /two coats/);
+		assert.match(ticket('Nested quote item'), /^status: closed$/m);
+		assert.ok(out.notices.includes("Callout titles aren't turned into tickets"));
+	});
+
 	it('switches off: no conversion on move, ticking does not close', () => {
-		const out = run(cases['switches-off'] ?? null) as { afterTick: string; files: Record<string, string> };
+		const out = run(cases['switches-off'] ?? null) as { afterTick: string; calloutAfterTick: string; files: Record<string, string> };
 		assert.equal(out.afterTick, 'status: open');
+		assert.equal(out.calloutAfterTick, 'status: open');
 		assert.ok('Tickets/Fix the gate.md' in out.files);
 	});
 });
