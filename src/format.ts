@@ -175,6 +175,12 @@ export function readyTickets(all: TicketInfo[]): TicketInfo[] {
 		.sort((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
+// The part of an ID after the prefix (`mar-8djy` -> `8djy`): the prefix is nearly always the same.
+export function shortId(id: string): string {
+	const i = id.lastIndexOf('-');
+	return i >= 0 && i < id.length - 1 ? id.slice(i + 1) : id;
+}
+
 // The Ready view's filter box: every word must appear in the title, the ID or a tag.
 export function filterTickets(list: TicketInfo[], query: string): TicketInfo[] {
 	const words = query.toLowerCase().split(/\s+/).filter(Boolean);

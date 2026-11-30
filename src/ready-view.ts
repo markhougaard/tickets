@@ -2,7 +2,7 @@
 // above the rest, both in tk's order, with a filter box. Rows reuse Obsidian's file-list
 // classes (tree-item / nav-file); styles.css only tightens the spacing.
 import { ItemView, Keymap, TFile, WorkspaceLeaf } from 'obsidian';
-import { filterTickets, type TicketInfo } from './format';
+import { filterTickets, shortId, type TicketInfo } from './format';
 
 export const READY_VIEW = 'tickets-ready';
 
@@ -82,10 +82,10 @@ export class ReadyView extends ItemView {
 		if (heading) parent.createDiv({ cls: 'tickets-ready-heading', text: heading });
 		for (const t of tickets) {
 			const item = parent.createDiv({ cls: 'tree-item nav-file' });
-			const self = item.createDiv({ cls: 'tree-item-self is-clickable nav-file-title', attr: { title: t.title || t.id } });
+			const self = item.createDiv({ cls: 'tree-item-self is-clickable nav-file-title', attr: { title: t.title ? `${t.title} (${t.id})` : t.id } });
 			self.createDiv({ cls: 'tree-item-inner nav-file-title-content', text: t.title || t.id });
 			const flair = self.createDiv({ cls: 'tree-item-flair-outer' });
-			if (t.title) flair.createSpan({ cls: 'tickets-ready-id', text: t.id });
+			if (t.title) flair.createSpan({ cls: 'tickets-ready-id', text: shortId(t.id) });
 			flair.createSpan({ cls: 'tree-item-flair', text: `P${t.priority}` });
 			self.addEventListener('click', (evt: MouseEvent) => {
 				const file = this.app.vault.getAbstractFileByPath(t.path);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-	CHECKBOX, CHECKBOX_LINK, LIST_ITEM, buildTicket, cleanTitle, flowList, getField, filterTickets, inlineLists, readyTickets, ticketInfo,
+	CHECKBOX, CHECKBOX_LINK, LIST_ITEM, buildTicket, cleanTitle, flowList, getField, filterTickets, inlineLists, readyTickets, shortId, ticketInfo,
 	indentOf, lineContent, setField, splitFm, titleOf,
 } from '../src/format.ts';
 
@@ -223,6 +223,13 @@ describe('ready tickets', () => {
 		assert.deepEqual(ids('home car'), ['mar-bbbb']);
 		assert.deepEqual(ids('bbbb'), ['mar-bbbb']); // ID
 		assert.deepEqual(ids('nothing'), []);
+	});
+
+	it('shortId drops the prefix', () => {
+		assert.equal(shortId('mar-8djy'), '8djy');
+		assert.equal(shortId('my-proj-ab12'), 'ab12');
+		assert.equal(shortId('noprefix'), 'noprefix');
+		assert.equal(shortId('odd-'), 'odd-');
 	});
 
 	it('a later ticket with the same ID wins, as in tk', () => {
