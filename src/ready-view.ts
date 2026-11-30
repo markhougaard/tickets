@@ -88,18 +88,19 @@ export class ReadyView extends ItemView {
 				cls: 'tree-item-self is-clickable nav-file-title tickets-ready-row',
 				attr: { title: t.title ? `${t.title} (${t.id})` : t.id },
 			});
-			const prio = self.createDiv({ cls: 'tickets-ready-prio', text: `P${t.priority}` });
-			if (t.priority <= 1) prio.addClass('is-urgent');
 			const body = self.createDiv({ cls: 'tickets-ready-body' });
 			body.createDiv({ cls: 'tickets-ready-title', text: t.title || t.id });
 			const n = t.deps.length;
-			const meta = [
+			const meta = body.createDiv({ cls: 'tickets-ready-meta' });
+			const prio = meta.createSpan({ text: `P${t.priority}` });
+			if (t.priority <= 1) prio.addClass('is-urgent');
+			const rest = [
 				shortId(t.id),
 				t.type,
 				n ? `${n}/${n} deps done` : 'no deps',
 				t.unblocks ? `unblocks ${t.unblocks}` : '',
 			].filter(Boolean);
-			body.createDiv({ cls: 'tickets-ready-meta', text: meta.join(' · ') });
+			meta.appendText(` · ${rest.join(' · ')}`);
 			self.addEventListener('click', (evt: MouseEvent) => {
 				const file = this.app.vault.getAbstractFileByPath(t.path);
 				if (file instanceof TFile) void this.app.workspace.getLeaf(Keymap.isModEvent(evt)).openFile(file);
