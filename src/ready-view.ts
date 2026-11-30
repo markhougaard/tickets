@@ -124,13 +124,13 @@ export class ReadyView extends ItemView {
 			if (t.type && !typeIcon) meta.appendText(` · ${t.type}`);
 			// Dependency counts as icon + number, separated by a space only: the icons are
 			// separator enough. Red locked padlock: waiting on N open deps (blocked tickets).
-			// Green open padlock: N deps, all closed. Unlink: N unfinished tickets wait on this.
+			// Green open padlock: N deps, all closed. Orange key: unlocks N unfinished tickets that wait on this.
 			const n = t.deps.length;
 			const open = t.openDeps.length;
 			const counts: [string, string, number, string][] = [];
 			if (open) counts.push(['lock', `waiting on ${open}: ${t.openDeps.join(', ')}`, open, 'is-blocked']);
 			else if (n) counts.push(['lock-open', `depends on ${n}, all done`, n, 'is-resolved']);
-			if (t.unblocks) counts.push(['unlink', `blocks ${t.unblocks}`, t.unblocks, '']);
+			if (t.unblocks) counts.push(['key-round', `unlocks ${t.unblocks}`, t.unblocks, 'is-key']);
 			counts.forEach(([name, label, count, cls], i) => {
 				meta.appendText(i ? ' ' : ' · ');
 				icon(meta, name, label, `is-count ${cls}`.trim());

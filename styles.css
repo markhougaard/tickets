@@ -63,6 +63,10 @@
 	color: var(--color-red);
 }
 
+.tickets-ready .tickets-ready-icon.is-key {
+	color: var(--color-orange);
+}
+
 .tickets-ready .tickets-ready-icon.is-count {
 	margin-inline-end: 2px;
 }
