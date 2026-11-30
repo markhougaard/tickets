@@ -1,0 +1,9 @@
+{
+  "id": "tk-bridge",
+  "name": "tk bridge",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Turn checklist items and dropped-in notes into tk tickets, and keep checkboxes and ticket status in sync.",
+  "author": "local",
+  "isDesktopOnly": false
+}
