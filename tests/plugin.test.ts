@@ -14,8 +14,8 @@ const cases: Record<string, object | null> = {
 	'switches-off': { syncCheckboxes: false, convertOnMove: false, titleAliases: false, folder: '/Tickets/', prefix: 'bad-' },
 };
 
-function run(settings: object | null): unknown {
-	const env = { ...process.env, SETTINGS: settings ? JSON.stringify(settings) : '' };
+function run(settings: object | null, linkUpdate = true): unknown {
+	const env = { ...process.env, SETTINGS: settings ? JSON.stringify(settings) : '', NO_LINK_UPDATE: linkUpdate ? '' : '1' };
 	return JSON.parse(execFileSync(process.execPath, ['tests/plugin-harness.cjs', 'main.js'], { env, encoding: 'utf8' }));
 }
 
@@ -35,6 +35,12 @@ describe('plugin on a fake vault', () => {
 			assert.doesNotMatch(out.files[p] ?? '', /^assignee:/m);
 			assert.match(out.files[p] ?? '', /^aliases: \[/m);
 		}
+	});
+
+	it('converting a note fixes links even when Obsidian does not update them', () => {
+		// A new vault has "Automatically update internal links" off, so renameFile leaves
+		// [[Old name]] links behind. The plugin must rewrite them itself, with the same result.
+		assert.deepEqual(run(null, false), run(null));
 	});
 
 	it('switches off: no conversion on move, ticking does not close', () => {

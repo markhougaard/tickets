@@ -18,7 +18,7 @@
  */
 import { Editor, Notice, Plugin, TAbstractFile, TFile, normalizePath, parseYaml } from 'obsidian';
 import {
-	CHECKBOX, CHECKBOX_LINK, LIST_ITEM, STATUSES, TYPES,
+	CHECKBOX, CHECKBOX_LINK, LINK, LIST_ITEM, STATUSES, TYPES,
 	buildTicket, cleanTitle, flowList, getField, indentOf, lineContent, setField, splitFm, titleOf,
 } from './format';
 import { DEFAULT_SETTINGS, TicketsSettings, TicketsSettingTab, isValidPrefix, sanitize } from './settings';
@@ -267,6 +267,20 @@ export default class TicketsPlugin extends Plugin {
 		const sources = Object.entries(this.app.metadataCache.resolvedLinks)
 			.filter(([src, targets]) => targets[oldPath] && src !== oldPath)
 			.map(([src]) => src);
+		// The link texts that point at this note, per linking note. renameFile only rewrites
+		// links when "Automatically update internal links" is on (off in a new vault), so
+		// afterwards these are how the old links are recognised.
+		const oldLinks = new Map<string, Set<string>>();
+		for (const src of sources) {
+			const sf = vault.getAbstractFileByPath(src);
+			if (!(sf instanceof TFile)) continue;
+			const lps = new Set<string>();
+			for (const m of (await vault.read(sf)).matchAll(LINK)) {
+				const lp = m[2] ?? '';
+				if (this.app.metadataCache.getFirstLinkpathDest(lp, src)?.path === oldPath) lps.add(lp);
+			}
+			oldLinks.set(src, lps);
+		}
 
 		this.busy.add(oldPath);
 		this.busy.add(target);
@@ -292,13 +306,19 @@ export default class TicketsPlugin extends Plugin {
 			this.busy.delete(target);
 		}
 
-		// Obsidian rewrote links to [[<id>]]; give them the title as display text.
+		// Point every link at [[<id>]] (Obsidian may already have) and give plain links the
+		// title as display text. Existing display text and embeds keep their form.
 		for (const src of sources) {
 			const sf = vault.getAbstractFileByPath(src);
 			if (!(sf instanceof TFile)) continue;
+			const old = oldLinks.get(src) ?? new Set<string>();
+			const linktext = this.app.metadataCache.fileToLinktext(file, src);
 			await vault.process(sf, (t) => {
-				const out = t.replace(/(^|[^!])\[\[([^\]|#]+)(#[^\]|]*)?\]\]/g, (m: string, pre: string, lp: string, sub?: string) =>
-					this.resolveTicket(lp, src) === file ? `${pre}[[${lp}${sub || ''}|${title}]]` : m);
+				const out = t.replace(LINK, (m: string, bang: string, lp: string, sub?: string, alias?: string) => {
+					if (!old.has(lp) && this.resolveTicket(lp, src) !== file) return m;
+					const shown = alias ?? (bang ? '' : `|${title}`);
+					return `${bang}[[${linktext}${sub ?? ''}${shown}]]`;
+				});
 				this.boxState.set(src, this.scanNote(out, src));
 				return out;
 			});

@@ -7,7 +7,7 @@ you can work with them in Obsidian, in a terminal or with an AI coding agent.
 
 Works on desktop and mobile, and without `tk` installed.
 
-<!-- TODO (vau-oia9): demo GIF of the hotkey turning a checklist into tickets -->
+![Three checklist items selected and turned into tickets with one hotkey; ticking a box then closes its ticket](docs/demo.gif)
 
 ## What it does
 
@@ -36,6 +36,8 @@ Move a note into the tickets folder, or run **Convert this note to a ticket**, a
 - **Title:** the title is the note's first `# heading`, or its file name.
 - **ID:** the file is renamed to its new ID, for example `tix-a1b2.md`.
 - **Links:** links to the note are rewritten to `[[tix-a1b2|Title]]`, so they still read the same.
+
+Turn on **Settings → Files and links → Automatically update internal links**. In a new vault it is off, and Obsidian then asks "Update links?" on every move, including the rename to the ticket ID. Tickets fixes the links whichever answer is given, but the setting saves answering the question.
 
 ### Checkboxes and tickets stay in sync
 

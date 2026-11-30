@@ -1,6 +1,6 @@
 // Runs a built main.js against a fake Obsidian (vault, metadata cache, editor) through a
 // fixed script of user actions, and prints the resulting files and notices as JSON.
-// Usage: SETTINGS='{"prefix":"mar"}' node tests/plugin-harness.cjs main.js
+// Usage: SETTINGS='{"prefix":"mar"}' [NO_LINK_UPDATE=1] node tests/plugin-harness.cjs main.js
 // Deterministic: Math.random and Date are stubbed. Used by tests/plugin.test.ts.
 const Module = require('module');
 const path = require('path');
@@ -51,8 +51,9 @@ const app = {
     on: (ev, h) => { handlers[ev].push(h); return {}; },
   },
   fileManager: {
+    // NO_LINK_UPDATE=1 acts like Obsidian with "Automatically update internal links" off (a new vault's default).
     renameFile: async (f, np) => { const e = files.get(f.path); const old = f.path; files.delete(old); f.setPath(np); files.set(np, e);
-      for (const [p, o] of files) o.text = o.text.replace(/\[\[([^\]|#]+)((?:#[^\]|]*)?)(\|[^\]]*)?\]\]/g, (m, lp, sub, al) => ([old, old.replace(/\.md$/, ''), old.split('/').pop().replace(/\.md$/, '')].includes(lp) ? `[[${f.basename}${sub}${al || ''}]]` : m));
+      if (!process.env.NO_LINK_UPDATE) for (const [p, o] of files) o.text = o.text.replace(/\[\[([^\]|#]+)((?:#[^\]|]*)?)(\|[^\]]*)?\]\]/g, (m, lp, sub, al) => ([old, old.replace(/\.md$/, ''), old.split('/').pop().replace(/\.md$/, '')].includes(lp) ? `[[${f.basename}${sub}${al || ''}]]` : m));
       for (const h of handlers.rename) h(f, old); },
   },
   workspace: { onLayoutReady: (fn) => fn(), getActiveFile: () => null },

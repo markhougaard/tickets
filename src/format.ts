@@ -11,6 +11,8 @@ export const STATUSES = ['open', 'in_progress', 'closed'] as const;
 // `- [x] [[target#sub|alias]] ...`: the checkbox text must START with the link.
 // Groups: 1 = prefix up to "[", 2 = mark, 3 = "] ", 4 = link target, 5 = #sub, 6 = |alias
 export const CHECKBOX_LINK = /^(\s*(?:[-*+]|\d+[.)]) \[)(.)(\] +)\[\[([^\]|#]+)(#[^\]|]*)?(\|[^\]]*)?\]\]/;
+// Any wikilink or embed. Groups: 1 = "!" or "", 2 = target, 3 = #sub, 4 = |alias
+export const LINK = /(!?)\[\[([^\]|#]+)(#[^\]|]*)?(\|[^\]]*)?\]\]/g;
 // Groups: 1 = indent, 2 = bullet, 3 = mark, 4 = text
 export const CHECKBOX = /^(\s*)([-*+]|\d+[.)]) \[(.)\] +(.*)$/;
 // Groups: 1 = indent, 2 = bullet, 3 = text
