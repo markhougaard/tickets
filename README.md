@@ -56,11 +56,29 @@ Ticket files are named by ID, so each ticket stores its title in `aliases`, and 
 
 ### What's ready to work on
 
-**Open ready list** (a command, and a ribbon icon) shows the tickets that can be started
-in the right sidebar: open or in progress, with every ticket in `deps` closed, sorted by
-priority and then by ID. The rules are the same as `tk ready`, and the tests check the list
-against `tk ready`'s own output. The list updates as tickets change, and a click opens the
-ticket. It works without `tk`, on the phone too.
+**Open ready list** (a command, and a ribbon icon) shows in the right sidebar what can be
+worked on, in three sections:
+
+- **In progress**: started tickets whose deps are all closed.
+- **Ready**: open tickets whose deps are all closed.
+- **Blocked**: tickets still waiting on a dep that isn't closed.
+
+The rules and the order (priority, then ID) are those of `tk ready` and `tk blocked`, and the
+tests check the lists against `tk`'s own output. A filter box narrows the list by title, ID
+or tag, the list updates as tickets change, and a click opens the ticket. It works without
+`tk`, on the phone too.
+
+Each ticket gets two lines: the title, and a line with its type, priority and ID (without the
+prefix) and its place in the dependency chain:
+
+| Icon | Meaning |
+|---|---|
+| square, sparkles, bug, mountain, wrench | task, feature, bug, epic, chore |
+| green open padlock + N | depends on N tickets, all closed |
+| red padlock + N | waiting on N tickets that aren't closed |
+| orange key + N | N unfinished tickets wait on this one |
+
+P0 and P1 are highlighted. Colours come from the theme, so they follow light and dark mode.
 
 ### A Kanban board with Bases
 
