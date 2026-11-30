@@ -19,8 +19,9 @@
 import { Editor, Notice, Plugin, TAbstractFile, TFile, normalizePath, parseYaml } from 'obsidian';
 import {
 	CHECKBOX, CHECKBOX_LINK, LINK, LIST_ITEM, STATUSES, TYPES,
-	buildTicket, cleanTitle, flowList, getField, indentOf, inlineLists, lineContent, setField, splitFm, titleOf,
+	TicketInfo, buildTicket, cleanTitle, flowList, getField, indentOf, inlineLists, lineContent, readyTickets, setField, splitFm, ticketInfo, titleOf,
 } from './format';
+import { READY_VIEW, ReadyView } from './ready-view';
 import { DEFAULT_SETTINGS, TicketsSettings, TicketsSettingTab, isValidPrefix, sanitize } from './settings';
 
 type BoxState = Map<string, boolean>; // ticketPath -> checked
@@ -31,6 +32,7 @@ export default class TicketsPlugin extends Plugin {
 	busy = new Set<string>();              // paths being converted
 	tkFixed = new Map<string, string>();   // ticket path -> text last written by keepTkFormat
 	tkFightNoticed = new Set<string>();    // ticket paths already warned about a format fight
+	readyTimer = 0;                        // debounces Ready view refreshes
 	queue: Promise<unknown> = Promise.resolve();
 
 	async onload() {
@@ -38,6 +40,10 @@ export default class TicketsPlugin extends Plugin {
 		this.settings = sanitize(Object.assign({}, DEFAULT_SETTINGS, saved));
 
 		this.addSettingTab(new TicketsSettingTab(this.app, this));
+
+		this.registerView(READY_VIEW, (leaf) => new ReadyView(leaf, this));
+		this.addRibbonIcon('list-checks', 'Open ready list', () => void this.openReadyView());
+		this.register(() => window.clearTimeout(this.readyTimer));
 
 		this.addCommand({
 			id: 'create-from-selection',
@@ -60,6 +66,12 @@ export default class TicketsPlugin extends Plugin {
 			},
 		});
 		this.addCommand({
+			id: 'open-ready-view',
+			icon: 'list-checks',
+			name: 'Open ready list',
+			callback: () => void this.openReadyView(),
+		});
+		this.addCommand({
 			id: 'sync-checkboxes',
 			icon: 'refresh-cw',
 			name: 'Sync ticket checkboxes from ticket status',
@@ -75,6 +87,7 @@ export default class TicketsPlugin extends Plugin {
 		this.app.workspace.onLayoutReady(() => {
 			this.registerEvent(this.app.vault.on('rename', (file: TAbstractFile, oldPath: string) => {
 				const oldDir = oldPath.includes('/') ? oldPath.slice(0, oldPath.lastIndexOf('/')) : '';
+				if (this.inFolder(file) || oldDir === this.settings.folder) this.refreshReady();
 				if (this.settings.convertOnMove && file instanceof TFile && this.inFolder(file) && oldDir !== this.settings.folder && !this.busy.has(file.path)) {
 					void this.enqueue(() => this.convert(file, true));
 				} else if (this.boxState.has(oldPath)) {
@@ -82,7 +95,11 @@ export default class TicketsPlugin extends Plugin {
 					this.boxState.delete(oldPath);
 				}
 			}));
+			this.registerEvent(this.app.vault.on('delete', (file: TAbstractFile) => {
+				if (this.inFolder(file)) this.refreshReady();
+			}));
 			this.registerEvent(this.app.metadataCache.on('changed', (file: TFile, data: string) => {
+				if (this.inFolder(file)) this.refreshReady();
 				if (file.extension !== 'md' || this.busy.has(file.path)) return;
 				if (this.inFolder(file)) void this.enqueue(() => this.onTicketChanged(file, data));
 				else if (this.settings.syncCheckboxes) void this.enqueue(() => this.onNoteChanged(file, data));
@@ -101,6 +118,38 @@ export default class TicketsPlugin extends Plugin {
 			new Notice(`Tickets: ${e instanceof Error ? e.message : String(e)}`);
 		});
 		return this.queue;
+	}
+
+	// ---------- ready view ----------
+
+	async readyList(): Promise<TicketInfo[]> {
+		const all: TicketInfo[] = [];
+		for (const f of this.app.vault.getMarkdownFiles()) {
+			if (!this.inFolder(f)) continue;
+			const t = ticketInfo(await this.app.vault.cachedRead(f), f.path);
+			if (t) all.push(t);
+		}
+		return readyTickets(all);
+	}
+
+	async openReadyView(): Promise<void> {
+		const ws = this.app.workspace;
+		let leaf = ws.getLeavesOfType(READY_VIEW)[0];
+		if (!leaf) {
+			leaf = ws.getRightLeaf(false) ?? ws.getLeaf(true);
+			await leaf.setViewState({ type: READY_VIEW, active: true });
+		}
+		await ws.revealLeaf(leaf);
+	}
+
+	// Ticket edits come in bursts (a conversion, a sync pass), so refresh once they settle.
+	refreshReady(): void {
+		window.clearTimeout(this.readyTimer);
+		this.readyTimer = window.setTimeout(() => {
+			for (const leaf of this.app.workspace.getLeavesOfType(READY_VIEW)) {
+				if (leaf.view instanceof ReadyView) void leaf.view.refresh();
+			}
+		}, 300);
 	}
 
 	inFolder(file: TAbstractFile | null): file is TFile {

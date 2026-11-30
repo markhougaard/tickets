@@ -12,12 +12,12 @@ class TFile extends TAbstractFile { get extension() { return this.name.split('.'
 class TFolder extends TAbstractFile {}
 const notices = [];
 class Notice { constructor(m) { notices.push(m); } }
-class Plugin { constructor(app) { this.app = app; this.commands = {}; } async loadData() { return process.env.SETTINGS ? JSON.parse(process.env.SETTINGS) : null; } async saveData() {} addCommand(c) { this.commands[c.id] = c; } addSettingTab() {} registerEvent() {} register() {} }
+class Plugin { constructor(app) { this.app = app; this.commands = {}; } async loadData() { return process.env.SETTINGS ? JSON.parse(process.env.SETTINGS) : null; } async saveData() {} addCommand(c) { this.commands[c.id] = c; } addSettingTab() {} registerEvent() {} register() {} registerView() {} addRibbonIcon() { return {}; } }
 class PluginSettingTab { constructor(app, plugin) { this.app = app; this.plugin = plugin; } }
 class Setting {}
 function parseYaml(s) { const o = {}; for (const l of s.split('\n')) { const m = l.match(/^(\w[\w-]*):\s*(.*)$/); if (!m) continue; let v = m[2]; if (/^\[.*\]$/.test(v)) v = v.slice(1, -1).split(',').map((x) => x.trim()).filter(Boolean); else if (/^\d+$/.test(v)) v = Number(v); o[m[1]] = v; } return o; }
 function normalizePath(p) { p = p.replace(/[\\/\u00A0\u202F]+/g, '/').replace(/^\/+|\/+$/g, ''); return p === '' ? '/' : p.normalize('NFC'); }
-const stub = { normalizePath, Plugin, Notice, PluginSettingTab, Setting, parseYaml, TFile, TFolder, TAbstractFile, MarkdownView: class {} };
+const stub = { normalizePath, Plugin, Notice, PluginSettingTab, Setting, parseYaml, TFile, TFolder, TAbstractFile, MarkdownView: class {}, ItemView: class {}, Keymap: { isModEvent: () => false } };
 const origLoad = Module._load;
 Module._load = function (req, ...rest) { return req === 'obsidian' ? stub : origLoad.call(this, req, ...rest); };
 
@@ -28,7 +28,7 @@ const RealDate = Date; global.Date = class extends RealDate { constructor(...a) 
 // ---- fake vault ----
 const files = new Map(); // path -> {file, text}
 const folders = new Set(['']);
-const handlers = { rename: [], changed: [] };
+const handlers = { rename: [], changed: [], delete: [] };
 const linkRe = /\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/g;
 function resolve(lp, src) { const c = [lp, lp + '.md']; for (const [p, e] of files) if (c.includes(p) || c.includes(e.file.name) || e.file.basename === lp) return e.file; return null; }
 function resolvedLinks() { const out = {}; for (const [p, e] of files) { const t = {}; for (const m of e.text.matchAll(linkRe)) { const d = resolve(m[1], p); if (d) t[d.path] = (t[d.path] || 0) + 1; } out[p] = t; } return out; }
@@ -56,9 +56,9 @@ const app = {
       if (!process.env.NO_LINK_UPDATE) for (const [p, o] of files) o.text = o.text.replace(/\[\[([^\]|#]+)((?:#[^\]|]*)?)(\|[^\]]*)?\]\]/g, (m, lp, sub, al) => ([old, old.replace(/\.md$/, ''), old.split('/').pop().replace(/\.md$/, '')].includes(lp) ? `[[${f.basename}${sub}${al || ''}]]` : m));
       for (const h of handlers.rename) h(f, old); },
   },
-  workspace: { onLayoutReady: (fn) => fn(), getActiveFile: () => null },
+  workspace: { onLayoutReady: (fn) => fn(), getActiveFile: () => null, getLeavesOfType: () => [] },
 };
-global.window = { setTimeout: () => 0 };
+global.window = { setTimeout: () => 0, clearTimeout: () => {} };
 const put = (p, t) => { files.set(p, { file: new TFile(p), text: t }); };
 
 class Editor { constructor(f, lines, from, to) { this.f = f; this.lines = lines; this.from = from; this.to = to || from; }

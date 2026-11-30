@@ -140,6 +140,39 @@ export function inlineLists(text: string): string {
 	return result === text ? text : result;
 }
 
+// ---------- ready tickets (the same rules as `tk ready`) ----------
+
+export interface TicketInfo {
+	id: string;
+	status: string;
+	title: string;
+	deps: string[];
+	priority: number;
+	path: string;
+}
+
+// A ticket's fields as tk reads them: `key: value` frontmatter lines, deps with brackets and
+// spaces removed, a missing priority counted as 2, and the title from the first `# ` line.
+export function ticketInfo(text: string, path = ''): TicketInfo | null {
+	const id = getField(text, 'id');
+	if (!id) return null;
+	const deps = (getField(text, 'deps') ?? '').replace(/[[\]\s]/g, '').split(',').filter(Boolean);
+	const p = getField(text, 'priority') ?? '';
+	const priority = p === '' || !Number.isFinite(Number(p)) ? 2 : Number(p);
+	return { id, status: getField(text, 'status') ?? '', title: titleOf(text) ?? '', deps, priority, path };
+}
+
+// What `tk ready` lists: open or in-progress tickets whose deps are all closed. A dep that
+// isn't a ticket in the folder counts as not closed. Sorted by priority, then by ID.
+export function readyTickets(all: TicketInfo[]): TicketInfo[] {
+	const byId = new Map<string, TicketInfo>();
+	for (const t of all) byId.set(t.id, t); // like tk, a later file with the same ID wins
+	const tickets = [...byId.values()];
+	return tickets
+		.filter((t) => (t.status === 'open' || t.status === 'in_progress') && t.deps.every((d) => byId.get(d)?.status === 'closed'))
+		.sort((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
 export function titleOf(text: string): string | null {
 	const fm = splitFm(text);
 	const body = fm ? fm.lines.slice(fm.end + 1) : text.split('\n');

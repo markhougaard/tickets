@@ -54,6 +54,14 @@ To re-align everything by hand, run **Sync ticket checkboxes from ticket status*
 
 Ticket files are named by ID, so each ticket stores its title in `aliases`, and the quick switcher finds it by title. **Add title aliases to every ticket** fills them in for existing tickets.
 
+### What's ready to work on
+
+**Open ready list** (a command, and a ribbon icon) shows the tickets that can be started
+in the right sidebar: open or in progress, with every ticket in `deps` closed, sorted by
+priority and then by ID. The rules are the same as `tk ready`, and the tests check the list
+against `tk ready`'s own output. The list updates as tickets change, and a click opens the
+ticket. It works without `tk`, on the phone too.
+
 ### A Kanban board with Bases
 
 Obsidian 1.14 and later can show tickets as a Kanban board, with one column per status.

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-	CHECKBOX, CHECKBOX_LINK, LIST_ITEM, buildTicket, cleanTitle, flowList, getField, inlineLists,
+	CHECKBOX, CHECKBOX_LINK, LIST_ITEM, buildTicket, cleanTitle, flowList, getField, inlineLists, readyTickets, ticketInfo,
 	indentOf, lineContent, setField, splitFm, titleOf,
 } from '../src/format.ts';
 
@@ -190,5 +190,28 @@ describe('inlineLists', () => {
 
 	it('ignores text without frontmatter', () => {
 		assert.equal(inlineLists('deps:\n  - a'), 'deps:\n  - a');
+	});
+});
+
+describe('ready tickets', () => {
+	const t = (id: string, status: string, deps: string[] = [], priority = 2) =>
+		ticketInfo(buildTicket({ id, title: `T ${id}`, status, deps, tags: [], type: 'task', priority }), `Tickets/${id}.md`)!;
+
+	it('ticketInfo reads fields the way tk does', () => {
+		const info = ticketInfo('---\nid: a\nstatus: open\ndeps: [ b ,c ]\n---\n# Title: here\n\n# Not this');
+		assert.deepEqual(info, { id: 'a', status: 'open', title: 'Title: here', deps: ['b', 'c'], priority: 2, path: '' });
+		assert.equal(ticketInfo('---\nstatus: open\n---\n# No id'), null);
+	});
+
+	it('lists open and in-progress tickets whose deps are all closed, by priority then ID', () => {
+		const all = [
+			t('b', 'open'), t('a', 'open'), t('c', 'in_progress', [], 1), t('d', 'closed'),
+			t('e', 'open', ['d']), t('f', 'open', ['a']), t('g', 'open', ['missing']), t('h', 'done'), t('i', 'open', [], 0),
+		];
+		assert.deepEqual(readyTickets(all).map((x) => x.id), ['i', 'c', 'a', 'b', 'e']);
+	});
+
+	it('a later ticket with the same ID wins, as in tk', () => {
+		assert.deepEqual(readyTickets([t('a', 'open'), t('a', 'closed')]), []);
 	});
 });

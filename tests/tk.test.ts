@@ -2,11 +2,11 @@
 // read what tk writes. Skipped when tk isn't on PATH.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { buildTicket, getField, setField } from '../src/format.ts';
+import { buildTicket, getField, readyTickets, setField, ticketInfo } from '../src/format.ts';
 
 function hasTk(): boolean {
 	try {
@@ -61,5 +61,28 @@ describe('tk compatibility', { skip: !hasTk() && 'tk not installed' }, () => {
 		assert.equal(getField(e, 'aliases'), '["Epic"]');
 		assert.equal(getField(e, 'deps'), '[tix-aaaa, tix-bbbb]');
 		assert.match(e, /## Notes\n\n\*\*\d{4}-\d{2}-\d{2}T[\d:]+Z\*\*\n\na note/);
+	});
+
+	it("the plugin's ready list is exactly what tk ready prints", () => {
+		const rdir = mkdtempSync(join(tmpdir(), 'tickets-ready-'));
+		const put = (id: string, status: string, priority: number, deps: string[] = [], title = `Ticket ${id}`) =>
+			writeFileSync(join(rdir, `${id}.md`), buildTicket({ id, title, status, deps, tags: [], type: 'task', priority }));
+		put('r-a', 'open', 2);
+		put('r-b', 'in_progress', 1);
+		put('r-c', 'closed', 2);
+		put('r-d', 'open', 2, ['r-c']);
+		put('r-e', 'open', 2, ['r-a']);
+		put('r-f', 'open', 2, ['r-zz']);
+		put('r-g', 'open', 0, ['r-c', 'r-h']);
+		put('r-h', 'closed', 3);
+		put('r-j', 'open', 2, [], 'Fix: the gate');
+		put('r-k', 'done', 2);
+		put('r-l', 'open', 4);
+		writeFileSync(join(rdir, 'r-i.md'), '---\nid: r-i\nstatus: open\ndeps: []\nlinks: []\ntype: task\n---\n# No priority line\n');
+		const all = readdirSync(rdir).map((f) => ticketInfo(readFileSync(join(rdir, f), 'utf8'), f)!);
+		const mine = readyTickets(all).map((t) => `${t.id.padEnd(8)} [P${t.priority}][${t.status}] - ${t.title}\n`).join('');
+		const theirs = execFileSync('tk', ['ready'], { cwd: dir, encoding: 'utf8', env: { ...process.env, TICKETS_DIR: rdir } });
+		assert.equal(mine, theirs);
+		assert.ok(mine.split('\n').length > 6); // the case isn't trivially empty
 	});
 });
