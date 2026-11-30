@@ -1,7 +1,7 @@
 // Sidebar list of the tickets `tk ready` would show: in-progress tickets in their own section
 // above the rest, both in tk's order, with a filter box. Rows reuse Obsidian's file-list
 // classes (tree-item / nav-file); styles.css only tightens the spacing.
-import { ItemView, Keymap, TFile, WorkspaceLeaf } from 'obsidian';
+import { ItemView, Keymap, TFile, WorkspaceLeaf, setIcon } from 'obsidian';
 import { filterTickets, shortId, type TicketInfo } from './format';
 
 export const READY_VIEW = 'tickets-ready';
@@ -90,21 +90,30 @@ export class ReadyView extends ItemView {
 			});
 			const body = self.createDiv({ cls: 'tickets-ready-body' });
 			body.createDiv({ cls: 'tickets-ready-title', text: t.title || t.id });
-			const n = t.deps.length;
 			const meta = body.createDiv({ cls: 'tickets-ready-meta' });
 			const prio = meta.createSpan({ text: `P${t.priority}` });
 			if (t.priority <= 1) prio.addClass('is-urgent');
-			const rest = [
-				shortId(t.id),
-				t.type,
-				n ? `${n}/${n} deps done` : '',
-				t.unblocks ? `unblocks ${t.unblocks}` : '',
-			].filter(Boolean);
-			meta.appendText(` · ${rest.join(' · ')}`);
+			meta.appendText(` · ${shortId(t.id)}`);
+			if (t.type) meta.appendText(` · ${t.type}`);
+			const n = t.deps.length;
+			if (n) {
+				meta.appendText(` · ${n} dep${n === 1 ? '' : 's'} `);
+				icon(meta, 'check', 'all done', 'is-done');
+			}
+			if (t.unblocks) {
+				meta.appendText(n ? ' ' : ' · '); // after the check icon, the icons are separator enough
+				icon(meta, 'lock-open', `unblocks ${t.unblocks}`, 'is-unblocks');
+				meta.appendText(String(t.unblocks));
+			}
 			self.addEventListener('click', (evt: MouseEvent) => {
 				const file = this.app.vault.getAbstractFileByPath(t.path);
 				if (file instanceof TFile) void this.app.workspace.getLeaf(Keymap.isModEvent(evt)).openFile(file);
 			});
 		}
 	}
+}
+
+function icon(parent: HTMLElement, name: string, label: string, cls = ''): void {
+	const el = parent.createSpan({ cls: `tickets-ready-icon ${cls}`.trim(), attr: { 'aria-label': label } });
+	setIcon(el, name);
 }

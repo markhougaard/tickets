@@ -44,3 +44,17 @@
 	color: var(--text-accent);
 	font-weight: var(--font-semibold);
 }
+
+.tickets-ready .tickets-ready-icon {
+	--icon-size: var(--icon-xs);
+	display: inline-flex;
+	vertical-align: -2px;
+}
+
+.tickets-ready .tickets-ready-icon.is-done {
+	color: var(--color-green);
+}
+
+.tickets-ready .tickets-ready-icon.is-unblocks {
+	margin-inline-end: 2px;
+}
