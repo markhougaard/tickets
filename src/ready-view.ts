@@ -1,5 +1,5 @@
-// Sidebar list of the tickets `tk ready` would show: in-progress tickets in their own section
-// above the rest, both in tk's order, with a filter box. Rows reuse Obsidian's file-list
+// Sidebar list of what `tk ready` and `tk blocked` would show: in-progress tickets, then the
+// rest of the ready ones, then the blocked ones, each in tk's order, with a filter box. Rows reuse Obsidian's file-list
 // classes (tree-item / nav-file); styles.css only tightens the spacing.
 import { ItemView, Keymap, TFile, WorkspaceLeaf, setIcon } from 'obsidian';
 import { filterTickets, shortId, type TicketInfo } from './format';
@@ -15,16 +15,21 @@ const TYPE_ICONS: Record<string, string> = {
 	chore: 'wrench',
 };
 
-export type ReadyItem = TicketInfo & { unblocks: number };
+// openDeps: deps still open (blocked tickets only). unblocks: unfinished tickets waiting on it.
+export type ListItem = TicketInfo & { openDeps: string[]; unblocks: number };
+export interface TicketLists {
+	ready: ListItem[];
+	blocked: ListItem[];
+}
 
 export interface ReadySource {
-	readyList(): Promise<ReadyItem[]>;
+	lists(): Promise<TicketLists>;
 }
 
 export class ReadyView extends ItemView {
 	private query = '';
 	private listEl!: HTMLElement;
-	private tickets: ReadyItem[] = [];
+	private lists: TicketLists = { ready: [], blocked: [] };
 
 	constructor(leaf: WorkspaceLeaf, private source: ReadySource) {
 		super(leaf);
@@ -66,7 +71,7 @@ export class ReadyView extends ItemView {
 	}
 
 	async refresh(): Promise<void> {
-		this.tickets = await this.source.readyList();
+		this.lists = await this.source.lists();
 		this.render();
 	}
 
@@ -74,21 +79,29 @@ export class ReadyView extends ItemView {
 		const el = this.listEl;
 		if (!el) return;
 		el.empty();
-		const shown = filterTickets(this.tickets, this.query);
-		const doing = shown.filter((t) => t.status === 'in_progress');
-		const ready = shown.filter((t) => t.status !== 'in_progress');
+		const ready = filterTickets(this.lists.ready, this.query);
+		const blocked = filterTickets(this.lists.blocked, this.query);
+		const doing = ready.filter((t) => t.status === 'in_progress');
+		const todo = ready.filter((t) => t.status !== 'in_progress');
 
-		const total = this.tickets.length;
-		const started = this.tickets.filter((t) => t.status === 'in_progress').length;
-		let summary = total ? `${total} ready${started ? ` · ${started} in progress` : ''}` : 'Nothing is ready.';
-		if (this.query && total) summary = shown.length ? `${shown.length} of ${total} match` : 'No ready ticket matches the filter.';
+		const total = this.lists.ready.length + this.lists.blocked.length;
+		const started = this.lists.ready.filter((t) => t.status === 'in_progress').length;
+		const parts = [`${this.lists.ready.length} ready`];
+		if (started) parts.push(`${started} in progress`);
+		if (this.lists.blocked.length) parts.push(`${this.lists.blocked.length} blocked`);
+		let summary = total ? parts.join(' · ') : 'Nothing is ready.';
+		if (this.query && total) {
+			const n = ready.length + blocked.length;
+			summary = n ? `${n} of ${total} match` : 'No ticket matches the filter.';
+		}
 		el.createDiv({ cls: 'tickets-ready-summary', text: summary });
 
 		this.section(el, 'In progress', doing);
-		this.section(el, doing.length ? 'Ready' : '', ready);
+		this.section(el, doing.length ? 'Ready' : '', todo);
+		this.section(el, 'Blocked', blocked);
 	}
 
-	private section(parent: HTMLElement, heading: string, tickets: ReadyItem[]): void {
+	private section(parent: HTMLElement, heading: string, tickets: ListItem[]): void {
 		if (!tickets.length) return;
 		if (heading) parent.createDiv({ cls: 'tickets-ready-heading', text: heading });
 		for (const t of tickets) {
@@ -110,15 +123,17 @@ export class ReadyView extends ItemView {
 			meta.appendText(` · ${shortId(t.id)}`);
 			if (t.type && !typeIcon) meta.appendText(` · ${t.type}`);
 			// Dependency counts as icon + number, separated by a space only: the icons are
-			// separator enough. lock = depends on N (all closed, or it wouldn't be ready);
-			// unlink = N unfinished tickets wait on this one.
+			// separator enough. Red locked padlock: waiting on N open deps (blocked tickets).
+			// Green open padlock: N deps, all closed. Unlink: N unfinished tickets wait on this.
 			const n = t.deps.length;
-			const counts: [string, string, number][] = [];
-			if (n) counts.push(['lock', `depends on ${n} (all done)`, n]);
-			if (t.unblocks) counts.push(['unlink', `blocks ${t.unblocks}`, t.unblocks]);
-			counts.forEach(([name, label, count], i) => {
+			const open = t.openDeps.length;
+			const counts: [string, string, number, string][] = [];
+			if (open) counts.push(['lock', `waiting on ${open}: ${t.openDeps.join(', ')}`, open, 'is-blocked']);
+			else if (n) counts.push(['lock-open', `depends on ${n}, all done`, n, 'is-resolved']);
+			if (t.unblocks) counts.push(['unlink', `blocks ${t.unblocks}`, t.unblocks, '']);
+			counts.forEach(([name, label, count, cls], i) => {
 				meta.appendText(i ? ' ' : ' · ');
-				icon(meta, name, label, 'is-count');
+				icon(meta, name, label, `is-count ${cls}`.trim());
 				meta.appendText(String(count));
 			});
 			self.addEventListener('click', (evt: MouseEvent) => {

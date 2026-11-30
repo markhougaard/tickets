@@ -55,6 +55,14 @@
 	vertical-align: -2px;
 }
 
+.tickets-ready .tickets-ready-icon.is-resolved {
+	color: var(--color-green);
+}
+
+.tickets-ready .tickets-ready-icon.is-blocked {
+	color: var(--color-red);
+}
+
 .tickets-ready .tickets-ready-icon.is-count {
 	margin-inline-end: 2px;
 }

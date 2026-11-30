@@ -179,6 +179,19 @@ export function readyTickets(all: TicketInfo[]): TicketInfo[] {
 		.sort((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
+// What `tk blocked` lists: open or in-progress tickets with at least one dep that isn't
+// closed (a dep that isn't a ticket in the folder counts as open). openDeps keeps only the
+// deps still open, in deps order. Sorted by priority, then by ID.
+export function blockedTickets(all: TicketInfo[]): (TicketInfo & { openDeps: string[] })[] {
+	const byId = new Map<string, TicketInfo>();
+	for (const t of all) byId.set(t.id, t);
+	return [...byId.values()]
+		.filter((t) => t.status === 'open' || t.status === 'in_progress')
+		.map((t) => ({ ...t, openDeps: t.deps.filter((d) => byId.get(d)?.status !== 'closed') }))
+		.filter((t) => t.openDeps.length > 0)
+		.sort((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
 // How many unfinished tickets wait on each ticket (list it in their deps). Closed tickets
 // wait on nothing.
 export function unblockCounts(all: TicketInfo[]): Map<string, number> {

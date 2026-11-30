@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-	CHECKBOX, CHECKBOX_LINK, LIST_ITEM, buildTicket, cleanTitle, flowList, getField, filterTickets, inlineLists, readyTickets, shortId, ticketInfo, unblockCounts,
+	CHECKBOX, CHECKBOX_LINK, LIST_ITEM, buildTicket, cleanTitle, flowList, getField, blockedTickets, filterTickets, inlineLists, readyTickets, shortId, ticketInfo, unblockCounts,
 	indentOf, lineContent, setField, splitFm, titleOf,
 } from '../src/format.ts';
 
@@ -223,6 +223,14 @@ describe('ready tickets', () => {
 		assert.deepEqual(ids('home car'), ['mar-bbbb']);
 		assert.deepEqual(ids('bbbb'), ['mar-bbbb']); // ID
 		assert.deepEqual(ids('nothing'), []);
+	});
+
+	it('blockedTickets lists active tickets with an open (or missing) dep, keeping only open deps', () => {
+		const all = [
+			t('a', 'open'), t('b', 'closed'), t('c', 'open', ['a', 'b']), t('d', 'in_progress', ['x']),
+			t('e', 'closed', ['a']), t('f', 'open', ['b']), t('g', 'open', ['a'], 0),
+		];
+		assert.deepEqual(blockedTickets(all).map((x) => [x.id, x.openDeps]), [['g', ['a']], ['c', ['a']], ['d', ['x']]]);
 	});
 
 	it('unblockCounts counts unfinished tickets waiting on each ticket', () => {
