@@ -112,7 +112,7 @@ export function flowList(v: unknown): string[] {
 	return String(v as string | number | boolean).replace(/[[\]]/g, '').split(',').map((s) => s.trim()).filter(Boolean);
 }
 
-export function buildTicket(t: TicketFields): string {
+export function buildTicket(t: TicketFields, opts: { alias?: boolean } = {}): string {
 	const out = ['---', `id: ${t.id}`, `status: ${t.status}`, `deps: [${t.deps.join(', ')}]`,
 		'links: []', `created: ${nowIso()}`, `type: ${t.type}`, `priority: ${t.priority}`];
 	if (t.assignee) out.push(`assignee: ${t.assignee}`);
@@ -120,7 +120,8 @@ export function buildTicket(t: TicketFields): string {
 	if (t.parent) out.push(`parent: ${t.parent}`);
 	if (t.tags.length) out.push(`tags: [${t.tags.join(', ')}]`);
 	if (t.machine) out.push(`machine: ${t.machine}`);
-	out.push(`aliases: ${JSON.stringify([t.title])}`, '---', `# ${t.title}`, '');
+	if (opts.alias !== false) out.push(`aliases: ${JSON.stringify([t.title])}`);
+	out.push('---', `# ${t.title}`, '');
 	// tk toggles frontmatter on every bare `---` line, so never leave one in a body.
 	const body = (t.body || '').replace(/^---[ \t]*$/gm, '***').trim();
 	if (body) out.push(body, '');

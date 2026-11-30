@@ -1,9 +1,10 @@
 {
-  "id": "tk-bridge",
-  "name": "tk bridge",
-  "version": "0.1.0",
-  "minAppVersion": "1.5.0",
-  "description": "Turn checklist items and dropped-in notes into tk tickets, and keep checkboxes and ticket status in sync.",
-  "author": "local",
-  "isDesktopOnly": false
+	"id": "tickets",
+	"name": "Tickets",
+	"version": "0.1.0",
+	"minAppVersion": "1.5.0",
+	"description": "Turn checklist items and notes into tickets with one hotkey, and keep checkboxes in sync with ticket status. Works with the tk command-line tool.",
+	"author": "Mark Hougaard",
+	"authorUrl": "https://github.com/markhougaard",
+	"isDesktopOnly": false
 }

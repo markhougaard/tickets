@@ -16,12 +16,12 @@
  *
  * No Node APIs, so it runs on mobile too.
  */
-import { Editor, Notice, Plugin, TAbstractFile, TFile, parseYaml } from 'obsidian';
+import { Editor, Notice, Plugin, TAbstractFile, TFile, normalizePath, parseYaml } from 'obsidian';
 import {
 	CHECKBOX, CHECKBOX_LINK, LIST_ITEM, STATUSES, TYPES,
 	buildTicket, cleanTitle, flowList, getField, indentOf, lineContent, setField, splitFm, titleOf,
 } from './format';
-import { DEFAULT_SETTINGS, TicketsSettings, TicketsSettingTab } from './settings';
+import { DEFAULT_SETTINGS, TicketsSettings, TicketsSettingTab, isValidPrefix, sanitize } from './settings';
 
 type BoxState = Map<string, boolean>; // ticketPath -> checked
 
@@ -33,12 +33,12 @@ export default class TicketsPlugin extends Plugin {
 
 	async onload() {
 		const saved = (await this.loadData()) as Partial<TicketsSettings> | null;
-		this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
+		this.settings = sanitize(Object.assign({}, DEFAULT_SETTINGS, saved));
 
 		this.addSettingTab(new TicketsSettingTab(this.app, this));
 
 		this.addCommand({
-			id: 'create-tickets-from-checklist',
+			id: 'create-from-selection',
 			icon: 'square-check-big',
 			name: 'Create ticket(s) from selection, line or checklist',
 			editorCallback: (editor: Editor, view) => {
@@ -66,14 +66,14 @@ export default class TicketsPlugin extends Plugin {
 		this.addCommand({
 			id: 'backfill-aliases',
 			icon: 'tags',
-			name: 'Add title aliases to all tickets',
+			name: 'Add title aliases to every ticket',
 			callback: () => void this.enqueue(() => this.backfillAliases()),
 		});
 
 		this.app.workspace.onLayoutReady(() => {
 			this.registerEvent(this.app.vault.on('rename', (file: TAbstractFile, oldPath: string) => {
 				const oldDir = oldPath.includes('/') ? oldPath.slice(0, oldPath.lastIndexOf('/')) : '';
-				if (file instanceof TFile && this.inFolder(file) && oldDir !== this.settings.folder && !this.busy.has(file.path)) {
+				if (this.settings.convertOnMove && file instanceof TFile && this.inFolder(file) && oldDir !== this.settings.folder && !this.busy.has(file.path)) {
 					void this.enqueue(() => this.convert(file, true));
 				} else if (this.boxState.has(oldPath)) {
 					this.boxState.set(file.path, this.boxState.get(oldPath)!);
@@ -82,10 +82,14 @@ export default class TicketsPlugin extends Plugin {
 			}));
 			this.registerEvent(this.app.metadataCache.on('changed', (file: TFile, data: string) => {
 				if (file.extension !== 'md' || this.busy.has(file.path)) return;
-				void this.enqueue(() => (this.inFolder(file) ? this.onTicketChanged(file, data) : this.onNoteChanged(file, data)));
+				if (this.inFolder(file)) void this.enqueue(() => this.onTicketChanged(file, data));
+				else if (this.settings.syncCheckboxes) void this.enqueue(() => this.onNoteChanged(file, data));
 			}));
 			// Let the link index settle, then align checkboxes with ticket status.
-			window.setTimeout(() => void this.enqueue(() => this.reconcileAll(false)), 3000);
+			if (this.settings.syncCheckboxes) {
+				const timer = window.setTimeout(() => void this.enqueue(() => this.reconcileAll(false)), 3000);
+				this.register(() => window.clearTimeout(timer));
+			}
 		});
 	}
 
@@ -112,7 +116,7 @@ export default class TicketsPlugin extends Plugin {
 			let h = '';
 			for (let i = 0; i < 4; i++) h += chars[Math.floor(Math.random() * chars.length)];
 			const id = `${this.settings.prefix}-${h}`;
-			if (!this.app.vault.getAbstractFileByPath(`${this.settings.folder}/${id}.md`)) return id;
+			if (!this.app.vault.getAbstractFileByPath(normalizePath(`${this.settings.folder}/${id}.md`))) return id;
 		}
 	}
 
@@ -147,13 +151,13 @@ export default class TicketsPlugin extends Plugin {
 		const folder = this.settings.folder;
 		if (!this.app.vault.getAbstractFileByPath(folder)) await this.app.vault.createFolder(folder);
 		const id = this.newId();
-		const path = `${folder}/${id}.md`;
+		const path = normalizePath(`${folder}/${id}.md`);
 		const srcLink = `[[${this.app.metadataCache.fileToLinktext(file, path)}]]`;
 		await this.app.vault.create(path, buildTicket({
 			id, title, status: checked ? 'closed' : 'open', deps: [], tags: [],
 			type: this.settings.type, priority: this.settings.priority, assignee: this.settings.assignee,
 			body: `From ${srcLink}${descText ? '\n\n' + descText : ''}`,
-		}));
+		}, { alias: this.settings.titleAliases }));
 		return { id, path };
 	}
 
@@ -258,7 +262,7 @@ export default class TicketsPlugin extends Plugin {
 		const status = str(fm.status);
 		const type = str(fm.type);
 		const id = this.newId();
-		const target = `${this.settings.folder}/${id}.md`;
+		const target = normalizePath(`${this.settings.folder}/${id}.md`);
 		const oldPath = file.path;
 		const sources = Object.entries(this.app.metadataCache.resolvedLinks)
 			.filter(([src, targets]) => targets[oldPath] && src !== oldPath)
@@ -267,7 +271,8 @@ export default class TicketsPlugin extends Plugin {
 		this.busy.add(oldPath);
 		this.busy.add(target);
 		try {
-			await vault.modify(file, buildTicket({
+			// Vault.process: atomic, as Obsidian's guidelines ask for background edits.
+			const ticketText = buildTicket({
 				id, title, body,
 				status: (STATUSES as readonly string[]).includes(status) ? status : 'open',
 				type: (TYPES as readonly string[]).includes(type) ? type : this.settings.type,
@@ -278,7 +283,8 @@ export default class TicketsPlugin extends Plugin {
 				tags: flowList(fm.tags),
 				deps: flowList(fm.deps),
 				machine: str(fm.machine),
-			}));
+			}, { alias: this.settings.titleAliases });
+			await vault.process(file, () => ticketText);
 			if (!this.app.vault.getAbstractFileByPath(this.settings.folder)) await vault.createFolder(this.settings.folder);
 			await this.app.fileManager.renameFile(file, target); // updates links (alwaysUpdateLinks)
 		} finally {
@@ -323,8 +329,8 @@ export default class TicketsPlugin extends Plugin {
 
 	async onTicketChanged(file: TFile, text: string): Promise<void> {
 		if (!getField(text, 'id')) return;
-		await this.ensureAlias(file, text);
-		await this.pushStatus(file, getField(text, 'status') === 'closed');
+		if (this.settings.titleAliases) await this.ensureAlias(file, text);
+		if (this.settings.syncCheckboxes) await this.pushStatus(file, getField(text, 'status') === 'closed');
 	}
 
 	// Set every `- [?] [[ticket...]]` box in linking notes to match the ticket.
@@ -410,5 +416,13 @@ export default class TicketsPlugin extends Plugin {
 
 	async saveSettings() {
 		await this.saveData(this.settings);
+	}
+
+	// Called by the settings tab. Ignores values that don't validate (e.g. a prefix
+	// half-typed as "ab-") instead of silently replacing them with defaults.
+	async updateSetting(key: keyof TicketsSettings, value: unknown): Promise<void> {
+		if (key === 'prefix' && !isValidPrefix(value)) return;
+		this.settings = sanitize({ ...this.settings, [key]: value });
+		await this.saveSettings();
 	}
 }
