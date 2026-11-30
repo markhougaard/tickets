@@ -19,9 +19,9 @@
 import { Editor, Notice, Plugin, TAbstractFile, TFile, normalizePath, parseYaml } from 'obsidian';
 import {
 	CHECKBOX, CHECKBOX_LINK, LINK, LIST_ITEM, STATUSES, TYPES,
-	TicketInfo, buildTicket, cleanTitle, flowList, getField, indentOf, inlineLists, lineContent, readyTickets, setField, splitFm, ticketInfo, titleOf,
+	TicketInfo, buildTicket, cleanTitle, flowList, getField, indentOf, inlineLists, lineContent, readyTickets, setField, splitFm, ticketInfo, titleOf, unblockCounts,
 } from './format';
-import { READY_VIEW, ReadyView } from './ready-view';
+import { READY_VIEW, ReadyView, type ReadyItem } from './ready-view';
 import { DEFAULT_SETTINGS, TicketsSettings, TicketsSettingTab, isValidPrefix, sanitize } from './settings';
 
 type BoxState = Map<string, boolean>; // ticketPath -> checked
@@ -122,14 +122,15 @@ export default class TicketsPlugin extends Plugin {
 
 	// ---------- ready view ----------
 
-	async readyList(): Promise<TicketInfo[]> {
+	async readyList(): Promise<ReadyItem[]> {
 		const all: TicketInfo[] = [];
 		for (const f of this.app.vault.getMarkdownFiles()) {
 			if (!this.inFolder(f)) continue;
 			const t = ticketInfo(await this.app.vault.cachedRead(f), f.path);
 			if (t) all.push(t);
 		}
-		return readyTickets(all);
+		const unblocks = unblockCounts(all);
+		return readyTickets(all).map((t) => ({ ...t, unblocks: unblocks.get(t.id) ?? 0 }));
 	}
 
 	async openReadyView(): Promise<void> {

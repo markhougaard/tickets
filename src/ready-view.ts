@@ -6,14 +6,16 @@ import { filterTickets, shortId, type TicketInfo } from './format';
 
 export const READY_VIEW = 'tickets-ready';
 
+export type ReadyItem = TicketInfo & { unblocks: number };
+
 export interface ReadySource {
-	readyList(): Promise<TicketInfo[]>;
+	readyList(): Promise<ReadyItem[]>;
 }
 
 export class ReadyView extends ItemView {
 	private query = '';
 	private listEl!: HTMLElement;
-	private tickets: TicketInfo[] = [];
+	private tickets: ReadyItem[] = [];
 
 	constructor(leaf: WorkspaceLeaf, private source: ReadySource) {
 		super(leaf);
@@ -77,16 +79,27 @@ export class ReadyView extends ItemView {
 		this.section(el, doing.length ? 'Ready' : '', ready);
 	}
 
-	private section(parent: HTMLElement, heading: string, tickets: TicketInfo[]): void {
+	private section(parent: HTMLElement, heading: string, tickets: ReadyItem[]): void {
 		if (!tickets.length) return;
 		if (heading) parent.createDiv({ cls: 'tickets-ready-heading', text: heading });
 		for (const t of tickets) {
 			const item = parent.createDiv({ cls: 'tree-item nav-file' });
-			const self = item.createDiv({ cls: 'tree-item-self is-clickable nav-file-title', attr: { title: t.title ? `${t.title} (${t.id})` : t.id } });
-			self.createDiv({ cls: 'tree-item-inner nav-file-title-content', text: t.title || t.id });
-			const flair = self.createDiv({ cls: 'tree-item-flair-outer' });
-			if (t.title) flair.createSpan({ cls: 'tickets-ready-id', text: shortId(t.id) });
-			flair.createSpan({ cls: 'tree-item-flair', text: `P${t.priority}` });
+			const self = item.createDiv({
+				cls: 'tree-item-self is-clickable nav-file-title tickets-ready-row',
+				attr: { title: t.title ? `${t.title} (${t.id})` : t.id },
+			});
+			const prio = self.createDiv({ cls: 'tickets-ready-prio', text: `P${t.priority}` });
+			if (t.priority <= 1) prio.addClass('is-urgent');
+			const body = self.createDiv({ cls: 'tickets-ready-body' });
+			body.createDiv({ cls: 'tickets-ready-title', text: t.title || t.id });
+			const n = t.deps.length;
+			const meta = [
+				shortId(t.id),
+				t.type,
+				n ? `${n}/${n} deps done` : 'no deps',
+				t.unblocks ? `unblocks ${t.unblocks}` : '',
+			].filter(Boolean);
+			body.createDiv({ cls: 'tickets-ready-meta', text: meta.join(' · ') });
 			self.addEventListener('click', (evt: MouseEvent) => {
 				const file = this.app.vault.getAbstractFileByPath(t.path);
 				if (file instanceof TFile) void this.app.workspace.getLeaf(Keymap.isModEvent(evt)).openFile(file);

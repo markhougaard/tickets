@@ -146,6 +146,7 @@ export interface TicketInfo {
 	id: string;
 	status: string;
 	title: string;
+	type: string;
 	deps: string[];
 	tags: string[];
 	priority: number;
@@ -161,7 +162,10 @@ export function ticketInfo(text: string, path = ''): TicketInfo | null {
 	const deps = list('deps');
 	const p = getField(text, 'priority') ?? '';
 	const priority = p === '' || !Number.isFinite(Number(p)) ? 2 : Number(p);
-	return { id, status: getField(text, 'status') ?? '', title: titleOf(text) ?? '', deps, tags: list('tags'), priority, path };
+	return {
+		id, status: getField(text, 'status') ?? '', title: titleOf(text) ?? '', type: getField(text, 'type') ?? '',
+		deps, tags: list('tags'), priority, path,
+	};
 }
 
 // What `tk ready` lists: open or in-progress tickets whose deps are all closed. A dep that
@@ -175,6 +179,17 @@ export function readyTickets(all: TicketInfo[]): TicketInfo[] {
 		.sort((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
+// How many unfinished tickets wait on each ticket (list it in their deps). Closed tickets
+// wait on nothing.
+export function unblockCounts(all: TicketInfo[]): Map<string, number> {
+	const counts = new Map<string, number>();
+	for (const t of all) {
+		if (t.status === 'closed') continue;
+		for (const d of new Set(t.deps)) counts.set(d, (counts.get(d) ?? 0) + 1);
+	}
+	return counts;
+}
+
 // The part of an ID after the prefix (`mar-8djy` -> `8djy`): the prefix is nearly always the same.
 export function shortId(id: string): string {
 	const i = id.lastIndexOf('-');
@@ -182,7 +197,7 @@ export function shortId(id: string): string {
 }
 
 // The Ready view's filter box: every word must appear in the title, the ID or a tag.
-export function filterTickets(list: TicketInfo[], query: string): TicketInfo[] {
+export function filterTickets<T extends TicketInfo>(list: T[], query: string): T[] {
 	const words = query.toLowerCase().split(/\s+/).filter(Boolean);
 	if (!words.length) return list;
 	return list.filter((t) => {

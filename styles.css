@@ -18,12 +18,43 @@
 	letter-spacing: 0.05em;
 }
 
-.tickets-ready .nav-file-title {
-	padding-inline-start: var(--size-4-2);
+.tickets-ready .tickets-ready-row {
+	align-items: stretch;
+	padding: var(--size-4-1) var(--size-4-2);
 }
 
-.tickets-ready .tickets-ready-id {
-	margin-inline: var(--size-4-2) var(--size-4-1);
+/* Priority badge, the height of both lines. */
+.tickets-ready .tickets-ready-prio {
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 2.4em;
+	margin-inline-end: var(--size-4-2);
+	border-radius: var(--radius-s);
+	background-color: var(--background-modifier-hover);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-semibold);
+}
+
+.tickets-ready .tickets-ready-prio.is-urgent {
+	color: var(--text-accent);
+}
+
+.tickets-ready .tickets-ready-body {
+	flex: 1;
+	min-width: 0;
+}
+
+.tickets-ready .tickets-ready-title,
+.tickets-ready .tickets-ready-meta {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.tickets-ready .tickets-ready-meta {
 	color: var(--text-faint);
 	font-size: var(--font-ui-smaller);
 }

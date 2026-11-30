@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-	CHECKBOX, CHECKBOX_LINK, LIST_ITEM, buildTicket, cleanTitle, flowList, getField, filterTickets, inlineLists, readyTickets, shortId, ticketInfo,
+	CHECKBOX, CHECKBOX_LINK, LIST_ITEM, buildTicket, cleanTitle, flowList, getField, filterTickets, inlineLists, readyTickets, shortId, ticketInfo, unblockCounts,
 	indentOf, lineContent, setField, splitFm, titleOf,
 } from '../src/format.ts';
 
@@ -199,7 +199,7 @@ describe('ready tickets', () => {
 
 	it('ticketInfo reads fields the way tk does', () => {
 		const info = ticketInfo('---\nid: a\nstatus: open\ndeps: [ b ,c ]\ntags: [home, net]\n---\n# Title: here\n\n# Not this');
-		assert.deepEqual(info, { id: 'a', status: 'open', title: 'Title: here', deps: ['b', 'c'], tags: ['home', 'net'], priority: 2, path: '' });
+		assert.deepEqual(info, { id: 'a', status: 'open', title: 'Title: here', type: '', deps: ['b', 'c'], tags: ['home', 'net'], priority: 2, path: '' });
 		assert.equal(ticketInfo('---\nstatus: open\n---\n# No id'), null);
 	});
 
@@ -223,6 +223,15 @@ describe('ready tickets', () => {
 		assert.deepEqual(ids('home car'), ['mar-bbbb']);
 		assert.deepEqual(ids('bbbb'), ['mar-bbbb']); // ID
 		assert.deepEqual(ids('nothing'), []);
+	});
+
+	it('unblockCounts counts unfinished tickets waiting on each ticket', () => {
+		const counts = unblockCounts([
+			t('a', 'open'), t('b', 'open', ['a']), t('c', 'in_progress', ['a', 'b']), t('d', 'closed', ['a']), t('e', 'open', ['a', 'a']),
+		]);
+		assert.equal(counts.get('a'), 3); // b, c, e (d is closed; e's duplicate counts once)
+		assert.equal(counts.get('b'), 1);
+		assert.equal(counts.get('c'), undefined);
 	});
 
 	it('shortId drops the prefix', () => {
