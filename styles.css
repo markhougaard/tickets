@@ -71,11 +71,7 @@
 	margin-inline-end: 2px;
 }
 
-/* Ticket types. chore stays in the line's own colour. */
-.tickets-ready .tickets-ready-icon.is-task {
-	color: var(--color-purple);
-}
-
+/* Ticket types. task and chore stay in the line's own grey. */
 .tickets-ready .tickets-ready-icon.is-bug {
 	color: var(--color-red);
 }
@@ -85,5 +81,5 @@
 }
 
 .tickets-ready .tickets-ready-icon.is-epic {
-	color: var(--color-orange);
+	color: var(--color-purple);
 }
