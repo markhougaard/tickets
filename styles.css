@@ -73,7 +73,7 @@
 }
 
 .tickets-ready .tickets-ready-icon.is-feature {
-	color: var(--text-accent);
+	color: var(--color-cyan);
 }
 
 .tickets-ready .tickets-ready-icon.is-epic {
