@@ -27,6 +27,10 @@
 	min-width: 0;
 }
 
+.tickets-ready .tickets-ready-title {
+	font-size: calc(var(--font-ui-small) + 1px);
+}
+
 .tickets-ready .tickets-ready-title,
 .tickets-ready .tickets-ready-meta {
 	overflow: hidden;
@@ -59,7 +63,11 @@
 	margin-inline-end: 2px;
 }
 
-/* Ticket types. task and chore stay in the line's own colour. */
+/* Ticket types. chore stays in the line's own colour. */
+.tickets-ready .tickets-ready-icon.is-task {
+	color: var(--color-purple);
+}
+
 .tickets-ready .tickets-ready-icon.is-bug {
 	color: var(--color-red);
 }
