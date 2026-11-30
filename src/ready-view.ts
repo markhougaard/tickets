@@ -109,16 +109,18 @@ export class ReadyView extends ItemView {
 			if (t.priority <= 1) prio.addClass('is-urgent');
 			meta.appendText(` · ${shortId(t.id)}`);
 			if (t.type && !typeIcon) meta.appendText(` · ${t.type}`);
+			// Dependency counts as icon + number, separated by a space only: the icons are
+			// separator enough. lock = depends on N (all closed, or it wouldn't be ready);
+			// unlink = N unfinished tickets wait on this one.
 			const n = t.deps.length;
-			if (n) {
-				meta.appendText(` · ${n} dep${n === 1 ? '' : 's'} `);
-				icon(meta, 'check', 'all done', 'is-done');
-			}
-			if (t.unblocks) {
-				meta.appendText(n ? ' ' : ' · '); // after the check icon, the icons are separator enough
-				icon(meta, 'lock-open', `unblocks ${t.unblocks}`, 'is-unblocks');
-				meta.appendText(String(t.unblocks));
-			}
+			const counts: [string, string, number][] = [];
+			if (n) counts.push(['lock', `depends on ${n} (all done)`, n]);
+			if (t.unblocks) counts.push(['unlink', `blocks ${t.unblocks}`, t.unblocks]);
+			counts.forEach(([name, label, count], i) => {
+				meta.appendText(i ? ' ' : ' · ');
+				icon(meta, name, label, 'is-count');
+				meta.appendText(String(count));
+			});
 			self.addEventListener('click', (evt: MouseEvent) => {
 				const file = this.app.vault.getAbstractFileByPath(t.path);
 				if (file instanceof TFile) void this.app.workspace.getLeaf(Keymap.isModEvent(evt)).openFile(file);
