@@ -11,7 +11,7 @@ const TYPE_ICONS: Record<string, string> = {
 	bug: 'bug',
 	feature: 'sparkles',
 	epic: 'mountain',
-	task: 'circle',
+	task: 'square',
 	chore: 'wrench',
 };
 
