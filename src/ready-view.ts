@@ -97,7 +97,7 @@ export class ReadyView extends ItemView {
 			const rest = [
 				shortId(t.id),
 				t.type,
-				n ? `${n}/${n} deps done` : 'no deps',
+				n ? `${n}/${n} deps done` : '',
 				t.unblocks ? `unblocks ${t.unblocks}` : '',
 			].filter(Boolean);
 			meta.appendText(` · ${rest.join(' · ')}`);
