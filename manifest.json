@@ -1,7 +1,7 @@
 {
 	"id": "tickets",
 	"name": "Tickets",
-	"version": "1.2.0",
+	"version": "1.3.0",
 	"minAppVersion": "1.7.2",
 	"description": "Turn checklist items and notes into tickets with one hotkey, and keep checkboxes in sync with ticket status. Works with the tk command-line tool.",
 	"author": "Mark Hougaard",
