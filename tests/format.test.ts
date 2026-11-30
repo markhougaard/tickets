@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-	CHECKBOX, CHECKBOX_LINK, LIST_ITEM, buildTicket, cleanTitle, flowList, getField, inlineLists, readyTickets, ticketInfo,
+	CHECKBOX, CHECKBOX_LINK, LIST_ITEM, buildTicket, cleanTitle, flowList, getField, filterTickets, inlineLists, readyTickets, ticketInfo,
 	indentOf, lineContent, setField, splitFm, titleOf,
 } from '../src/format.ts';
 
@@ -198,8 +198,8 @@ describe('ready tickets', () => {
 		ticketInfo(buildTicket({ id, title: `T ${id}`, status, deps, tags: [], type: 'task', priority }), `Tickets/${id}.md`)!;
 
 	it('ticketInfo reads fields the way tk does', () => {
-		const info = ticketInfo('---\nid: a\nstatus: open\ndeps: [ b ,c ]\n---\n# Title: here\n\n# Not this');
-		assert.deepEqual(info, { id: 'a', status: 'open', title: 'Title: here', deps: ['b', 'c'], priority: 2, path: '' });
+		const info = ticketInfo('---\nid: a\nstatus: open\ndeps: [ b ,c ]\ntags: [home, net]\n---\n# Title: here\n\n# Not this');
+		assert.deepEqual(info, { id: 'a', status: 'open', title: 'Title: here', deps: ['b', 'c'], tags: ['home', 'net'], priority: 2, path: '' });
 		assert.equal(ticketInfo('---\nstatus: open\n---\n# No id'), null);
 	});
 
@@ -209,6 +209,20 @@ describe('ready tickets', () => {
 			t('e', 'open', ['d']), t('f', 'open', ['a']), t('g', 'open', ['missing']), t('h', 'done'), t('i', 'open', [], 0),
 		];
 		assert.deepEqual(readyTickets(all).map((x) => x.id), ['i', 'c', 'a', 'b', 'e']);
+	});
+
+	it('filterTickets matches every word against title, ID and tags, ignoring case', () => {
+		const list = [
+			{ ...t('mar-aaaa', 'open'), title: 'Tailscale on the pve1 host', tags: ['homelab'] },
+			{ ...t('mar-bbbb', 'open'), title: 'Add VW ID3 status', tags: ['home-assistant', 'car'] },
+		];
+		const ids = (q: string) => filterTickets(list, q).map((x) => x.id);
+		assert.deepEqual(ids(''), ['mar-aaaa', 'mar-bbbb']);
+		assert.deepEqual(ids('PVE1'), ['mar-aaaa']);
+		assert.deepEqual(ids('home'), ['mar-aaaa', 'mar-bbbb']); // tags
+		assert.deepEqual(ids('home car'), ['mar-bbbb']);
+		assert.deepEqual(ids('bbbb'), ['mar-bbbb']); // ID
+		assert.deepEqual(ids('nothing'), []);
 	});
 
 	it('a later ticket with the same ID wins, as in tk', () => {

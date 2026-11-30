@@ -147,6 +147,7 @@ export interface TicketInfo {
 	status: string;
 	title: string;
 	deps: string[];
+	tags: string[];
 	priority: number;
 	path: string;
 }
@@ -156,10 +157,11 @@ export interface TicketInfo {
 export function ticketInfo(text: string, path = ''): TicketInfo | null {
 	const id = getField(text, 'id');
 	if (!id) return null;
-	const deps = (getField(text, 'deps') ?? '').replace(/[[\]\s]/g, '').split(',').filter(Boolean);
+	const list = (key: string) => (getField(text, key) ?? '').replace(/[[\]\s]/g, '').split(',').filter(Boolean);
+	const deps = list('deps');
 	const p = getField(text, 'priority') ?? '';
 	const priority = p === '' || !Number.isFinite(Number(p)) ? 2 : Number(p);
-	return { id, status: getField(text, 'status') ?? '', title: titleOf(text) ?? '', deps, priority, path };
+	return { id, status: getField(text, 'status') ?? '', title: titleOf(text) ?? '', deps, tags: list('tags'), priority, path };
 }
 
 // What `tk ready` lists: open or in-progress tickets whose deps are all closed. A dep that
@@ -171,6 +173,16 @@ export function readyTickets(all: TicketInfo[]): TicketInfo[] {
 	return tickets
 		.filter((t) => (t.status === 'open' || t.status === 'in_progress') && t.deps.every((d) => byId.get(d)?.status === 'closed'))
 		.sort((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+// The Ready view's filter box: every word must appear in the title, the ID or a tag.
+export function filterTickets(list: TicketInfo[], query: string): TicketInfo[] {
+	const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+	if (!words.length) return list;
+	return list.filter((t) => {
+		const hay = [t.title, t.id, ...t.tags].join(' ').toLowerCase();
+		return words.every((w) => hay.includes(w));
+	});
 }
 
 export function titleOf(text: string): string | null {

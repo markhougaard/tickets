@@ -1,0 +1,29 @@
+/* Ready view: tighter than the stock file-list rows, which leave room for a folder arrow. */
+.tickets-ready .tickets-ready-filter {
+	margin-bottom: var(--size-4-2);
+}
+
+.tickets-ready .tickets-ready-summary {
+	padding: 0 var(--size-4-2) var(--size-4-1);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.tickets-ready .tickets-ready-heading {
+	padding: var(--size-4-3) var(--size-4-2) var(--size-4-1);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-semibold);
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+}
+
+.tickets-ready .nav-file-title {
+	padding-inline-start: var(--size-4-2);
+}
+
+.tickets-ready .tickets-ready-id {
+	margin-inline: var(--size-4-2) var(--size-4-1);
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}
