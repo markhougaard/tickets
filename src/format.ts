@@ -1,0 +1,128 @@
+// Ticket file format and line helpers. No Obsidian imports, so this file can be
+// unit-tested in plain Node.
+//
+// Ticket files are written in exactly the line format `tk` produces. Never use
+// processFrontMatter on them: it re-serializes `deps: [a, b]` as a block list,
+// which tk's parser can't read.
+
+export const TYPES = ['bug', 'feature', 'task', 'epic', 'chore'] as const;
+export const STATUSES = ['open', 'in_progress', 'closed'] as const;
+
+// `- [x] [[target#sub|alias]] ...`: the checkbox text must START with the link.
+// Groups: 1 = prefix up to "[", 2 = mark, 3 = "] ", 4 = link target, 5 = #sub, 6 = |alias
+export const CHECKBOX_LINK = /^(\s*(?:[-*+]|\d+[.)]) \[)(.)(\] +)\[\[([^\]|#]+)(#[^\]|]*)?(\|[^\]]*)?\]\]/;
+// Groups: 1 = indent, 2 = bullet, 3 = mark, 4 = text
+export const CHECKBOX = /^(\s*)([-*+]|\d+[.)]) \[(.)\] +(.*)$/;
+// Groups: 1 = indent, 2 = bullet, 3 = text
+export const LIST_ITEM = /^(\s*)([-*+]|\d+[.)])[ \t]+(.*)$/;
+
+export interface TicketFields {
+	id: string;
+	title: string;
+	status: string;
+	deps: string[];
+	tags: string[];
+	type: string;
+	priority: number;
+	assignee?: string;
+	externalRef?: string;
+	parent?: string;
+	machine?: string;
+	body?: string;
+}
+
+// A line's text without its indent, list marker and checkbox.
+export function lineContent(line: string): string {
+	return line.replace(/^\s*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[.\][ \t]+)?/, '');
+}
+
+// Leading whitespace of a string.
+export function indentOf(s: string): string {
+	return (s.match(/^\s*/) ?? [''])[0] ?? '';
+}
+
+// ---------- text helpers (line-based, to match tk's own parser) ----------
+
+export interface FrontmatterSplit {
+	lines: string[];
+	end: number; // frontmatter = lines[1..end-1]
+}
+
+export function splitFm(text: string): FrontmatterSplit | null {
+	const lines = text.split('\n');
+	if (lines[0] !== '---') return null;
+	const end = lines.indexOf('---', 1);
+	if (end < 0) return null;
+	return { lines, end };
+}
+
+export function getField(text: string, key: string): string | null {
+	const fm = splitFm(text);
+	if (!fm) return null;
+	for (let i = 1; i < fm.end; i++) {
+		const m = (fm.lines[i] ?? '').match(new RegExp(`^${key}:\\s*(.*)$`));
+		if (m) return (m[1] ?? '').trim();
+	}
+	return null;
+}
+
+export function setField(text: string, key: string, value: string): string {
+	const fm = splitFm(text);
+	if (!fm) return text;
+	const line = `${key}: ${value}`;
+	for (let i = 1; i < fm.end; i++) {
+		if (new RegExp(`^${key}:`).test(fm.lines[i] ?? '')) {
+			if (fm.lines[i] === line) return text;
+			fm.lines[i] = line;
+			return fm.lines.join('\n');
+		}
+	}
+	fm.lines.splice(fm.end, 0, line);
+	return fm.lines.join('\n');
+}
+
+export function titleOf(text: string): string | null {
+	const fm = splitFm(text);
+	const body = fm ? fm.lines.slice(fm.end + 1) : text.split('\n');
+	for (const l of body) {
+		const m = l.match(/^# (.+)$/);
+		if (m) return (m[1] ?? '').trim();
+	}
+	return null;
+}
+
+// Safe as link display text and as a title.
+export function cleanTitle(s: string): string {
+	return s
+		.replace(/\[\[[^\]|]*\|([^\]]*)\]\]/g, '$1')
+		.replace(/\[\[([^\]]*)\]\]/g, '$1')
+		.replace(/\|/g, '/')
+		.replace(/[[\]]/g, '')
+		.trim();
+}
+
+export function nowIso(): string {
+	return new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+}
+
+export function flowList(v: unknown): string[] {
+	if (v == null || v === '') return [];
+	if (Array.isArray(v)) return v.map((x) => (typeof x === 'object' ? '' : String(x))).map((s) => s.trim()).filter(Boolean);
+	if (typeof v === 'object') return [];
+	return String(v as string | number | boolean).replace(/[[\]]/g, '').split(',').map((s) => s.trim()).filter(Boolean);
+}
+
+export function buildTicket(t: TicketFields): string {
+	const out = ['---', `id: ${t.id}`, `status: ${t.status}`, `deps: [${t.deps.join(', ')}]`,
+		'links: []', `created: ${nowIso()}`, `type: ${t.type}`, `priority: ${t.priority}`];
+	if (t.assignee) out.push(`assignee: ${t.assignee}`);
+	if (t.externalRef) out.push(`external-ref: ${t.externalRef}`);
+	if (t.parent) out.push(`parent: ${t.parent}`);
+	if (t.tags.length) out.push(`tags: [${t.tags.join(', ')}]`);
+	if (t.machine) out.push(`machine: ${t.machine}`);
+	out.push(`aliases: ${JSON.stringify([t.title])}`, '---', `# ${t.title}`, '');
+	// tk toggles frontmatter on every bare `---` line, so never leave one in a body.
+	const body = (t.body || '').replace(/^---[ \t]*$/gm, '***').trim();
+	if (body) out.push(body, '');
+	return out.join('\n');
+}

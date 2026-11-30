@@ -7,3 +7,7 @@ data.json
 # OS / editor noise
 .DS_Store
 *.log
+
+# Build output: published as release assets, not committed
+main.js
+*.map

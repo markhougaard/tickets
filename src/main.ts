@@ -1,0 +1,414 @@
+/*
+ * Tickets: glue between Obsidian notes and `tk` tickets in a folder.
+ *
+ * - Command "Create ticket(s) from selection, line or checklist":
+ *   words selected inside a line become [[<id>|words]] in place; a plain line
+ *   under the cursor becomes `- [ ] [[<id>|line]]`; otherwise each selected
+ *   `- [ ] text` becomes `- [ ] [[<id>|text]]`. Indented non-checkbox lines
+ *   under an item become the ticket description.
+ * - Moving a note into the tickets folder (or command "Convert note to ticket")
+ *   turns it into a ticket: tk frontmatter, `# Title`, renamed to <id>.md, and
+ *   links to it rewritten as [[<id>|Title]].
+ * - Two-way sync: ticking a checkbox that starts with a ticket link closes the
+ *   ticket, unticking reopens it; a ticket whose status changes (e.g. via
+ *   `tk close`) ticks/unticks every such checkbox.
+ * - Every ticket carries `aliases: ["<title>"]` so the quick switcher finds it.
+ *
+ * No Node APIs, so it runs on mobile too.
+ */
+import { Editor, Notice, Plugin, TAbstractFile, TFile, parseYaml } from 'obsidian';
+import {
+	CHECKBOX, CHECKBOX_LINK, LIST_ITEM, STATUSES, TYPES,
+	buildTicket, cleanTitle, flowList, getField, indentOf, lineContent, setField, splitFm, titleOf,
+} from './format';
+import { DEFAULT_SETTINGS, TicketsSettings, TicketsSettingTab } from './settings';
+
+type BoxState = Map<string, boolean>; // ticketPath -> checked
+
+export default class TicketsPlugin extends Plugin {
+	settings!: TicketsSettings;
+	boxState = new Map<string, BoxState>(); // notePath -> state
+	busy = new Set<string>();              // paths being converted
+	queue: Promise<unknown> = Promise.resolve();
+
+	async onload() {
+		const saved = (await this.loadData()) as Partial<TicketsSettings> | null;
+		this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
+
+		this.addSettingTab(new TicketsSettingTab(this.app, this));
+
+		this.addCommand({
+			id: 'create-tickets-from-checklist',
+			icon: 'square-check-big',
+			name: 'Create ticket(s) from selection, line or checklist',
+			editorCallback: (editor: Editor, view) => {
+				const file = view.file;
+				if (file) void this.enqueue(() => this.createFromChecklist(editor, file));
+			},
+		});
+		this.addCommand({
+			id: 'convert-note-to-ticket',
+			icon: 'ticket',
+			name: 'Convert this note to a ticket',
+			checkCallback: (checking: boolean) => {
+				const f = this.app.workspace.getActiveFile();
+				if (!f || f.extension !== 'md') return false;
+				if (!checking) void this.enqueue(() => this.convert(f));
+				return true;
+			},
+		});
+		this.addCommand({
+			id: 'sync-checkboxes',
+			icon: 'refresh-cw',
+			name: 'Sync ticket checkboxes from ticket status',
+			callback: () => void this.enqueue(() => this.reconcileAll(true)),
+		});
+		this.addCommand({
+			id: 'backfill-aliases',
+			icon: 'tags',
+			name: 'Add title aliases to all tickets',
+			callback: () => void this.enqueue(() => this.backfillAliases()),
+		});
+
+		this.app.workspace.onLayoutReady(() => {
+			this.registerEvent(this.app.vault.on('rename', (file: TAbstractFile, oldPath: string) => {
+				const oldDir = oldPath.includes('/') ? oldPath.slice(0, oldPath.lastIndexOf('/')) : '';
+				if (file instanceof TFile && this.inFolder(file) && oldDir !== this.settings.folder && !this.busy.has(file.path)) {
+					void this.enqueue(() => this.convert(file, true));
+				} else if (this.boxState.has(oldPath)) {
+					this.boxState.set(file.path, this.boxState.get(oldPath)!);
+					this.boxState.delete(oldPath);
+				}
+			}));
+			this.registerEvent(this.app.metadataCache.on('changed', (file: TFile, data: string) => {
+				if (file.extension !== 'md' || this.busy.has(file.path)) return;
+				void this.enqueue(() => (this.inFolder(file) ? this.onTicketChanged(file, data) : this.onNoteChanged(file, data)));
+			}));
+			// Let the link index settle, then align checkboxes with ticket status.
+			window.setTimeout(() => void this.enqueue(() => this.reconcileAll(false)), 3000);
+		});
+	}
+
+	enqueue(fn: () => Promise<unknown>): Promise<unknown> {
+		this.queue = this.queue.then(fn).catch((e: unknown) => {
+			console.error('[tickets]', e);
+			new Notice(`Tickets: ${e instanceof Error ? e.message : String(e)}`);
+		});
+		return this.queue;
+	}
+
+	inFolder(file: TAbstractFile | null): file is TFile {
+		return file instanceof TFile && file.extension === 'md' && !!file.parent && file.parent.path === this.settings.folder;
+	}
+
+	resolveTicket(linkpath: string, sourcePath: string): TFile | null {
+		const dest = this.app.metadataCache.getFirstLinkpathDest(linkpath, sourcePath);
+		return this.inFolder(dest) ? dest : null;
+	}
+
+	newId(): string {
+		const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+		for (;;) {
+			let h = '';
+			for (let i = 0; i < 4; i++) h += chars[Math.floor(Math.random() * chars.length)];
+			const id = `${this.settings.prefix}-${h}`;
+			if (!this.app.vault.getAbstractFileByPath(`${this.settings.folder}/${id}.md`)) return id;
+		}
+	}
+
+	// Map(ticketPath -> checked) for checkbox lines in a note that start with a ticket link.
+	scanNote(text: string, notePath: string): BoxState {
+		const res: BoxState = new Map();
+		for (const line of text.split('\n')) {
+			const m = line.match(CHECKBOX_LINK);
+			if (!m) continue;
+			const t = this.resolveTicket(m[4] ?? '', notePath);
+			if (t && !res.has(t.path)) res.set(t.path, m[2] === 'x' || m[2] === 'X');
+		}
+		return res;
+	}
+
+	// ---------- checklist -> tickets ----------
+
+	// Deeper-indented, non-checkbox lines directly below line i are its description.
+	descriptionBelow(editor: Editor, i: number, indentLen: number): string {
+		const desc: string[] = [];
+		for (let j = i + 1; j < editor.lineCount(); j++) {
+			const l = editor.getLine(j);
+			if (!l.trim() || indentOf(l).length <= indentLen || CHECKBOX.test(l)) break;
+			desc.push(l);
+		}
+		if (!desc.length) return '';
+		const minInd = Math.min(...desc.map((l) => indentOf(l).length));
+		return desc.map((l) => l.slice(minInd)).join('\n');
+	}
+
+	async newTicket(file: TFile, title: string, checked: boolean, descText: string): Promise<{ id: string; path: string }> {
+		const folder = this.settings.folder;
+		if (!this.app.vault.getAbstractFileByPath(folder)) await this.app.vault.createFolder(folder);
+		const id = this.newId();
+		const path = `${folder}/${id}.md`;
+		const srcLink = `[[${this.app.metadataCache.fileToLinktext(file, path)}]]`;
+		await this.app.vault.create(path, buildTicket({
+			id, title, status: checked ? 'closed' : 'open', deps: [], tags: [],
+			type: this.settings.type, priority: this.settings.priority, assignee: this.settings.assignee,
+			body: `From ${srcLink}${descText ? '\n\n' + descText : ''}`,
+		}));
+		return { id, path };
+	}
+
+	recordBox(notePath: string, ticketPath: string, checked: boolean) {
+		if (!this.boxState.has(notePath)) this.boxState.set(notePath, new Map());
+		this.boxState.get(notePath)!.set(ticketPath, checked);
+	}
+
+	// One hotkey, three cases:
+	//  1. words selected inside a line -> replaced in place by [[id|words]] (no checkbox)
+	//  2. cursor on (or whole selection of) one plain line -> line becomes - [ ] [[id|line]]
+	//  3. otherwise -> every unlinked checkbox line in the selection becomes a ticket
+	async createFromChecklist(editor: Editor, file: TFile): Promise<void> {
+		const fromC = editor.getCursor('from');
+		const toC = editor.getCursor('to');
+
+		if (fromC.line === toC.line) {
+			const i = fromC.line;
+			const line = editor.getLine(i);
+			const sel = editor.getSelection();
+
+			const selText = lineContent(sel.trim()).trim();
+			if (selText && selText !== lineContent(line).trim()) {
+				const title = cleanTitle(selText);
+				if (!title) return void new Notice('Nothing to turn into a ticket in the selection');
+				const { id } = await this.newTicket(file, title, false, '');
+				const lead = indentOf(sel);
+				const trail = (sel.match(/\s*$/) ?? [''])[0];
+				editor.replaceSelection(`${lead}[[${id}|${title}]]${trail}`);
+				return void new Notice(`Created ticket ${id}`);
+			}
+
+			if (!CHECKBOX.test(line)) {
+				const trimmed = line.trim();
+				if (!trimmed) return void new Notice('Nothing to turn into a ticket on this line');
+				if (/^#{1,6}\s/.test(trimmed)) return void new Notice("Headings aren't turned into tickets");
+				const m = line.match(LIST_ITEM);
+				const indent = indentOf(line);
+				const bullet = m ? m[2] : '-';
+				const text = m ? (m[3] ?? '') : trimmed;
+				if (text.startsWith('[[')) return void new Notice('This line already starts with a link');
+				const title = cleanTitle(text);
+				if (!title) return void new Notice('Nothing to turn into a ticket on this line');
+				const { id, path } = await this.newTicket(file, title, false, this.descriptionBelow(editor, i, indent.length));
+				editor.setLine(i, `${indent}${bullet} [ ] [[${id}|${title}]]`);
+				this.recordBox(file.path, path, false);
+				return void new Notice(`Created ticket ${id}`);
+			}
+		}
+
+		let n = 0;
+		for (let i = fromC.line; i <= toC.line; i++) {
+			const m = editor.getLine(i).match(CHECKBOX);
+			if (!m || (m[4] ?? '').startsWith('[[')) continue;
+			const indent = m[1] ?? '';
+			const bullet = m[2] ?? '-';
+			const mark = m[3] ?? ' ';
+			const title = cleanTitle(m[4] ?? '');
+			if (!title) continue;
+			const checked = mark === 'x' || mark === 'X';
+			const { id, path } = await this.newTicket(file, title, checked, this.descriptionBelow(editor, i, indent.length));
+			editor.setLine(i, `${indent}${bullet} [${mark}] [[${id}|${title}]]`);
+			this.recordBox(file.path, path, checked);
+			n++;
+		}
+		new Notice(n ? `Created ${n} ticket${n > 1 ? 's' : ''}` : 'No unlinked checklist items in the selection');
+	}
+
+	// ---------- note -> ticket ----------
+
+	async convert(file: TFile, viaMove = false): Promise<void> {
+		const vault = this.app.vault;
+		const text = await vault.read(file);
+		if (getField(text, 'id')) {
+			if (!viaMove) new Notice('Already a ticket');
+			return;
+		}
+		let fm: Record<string, unknown> = {};
+		let body = text;
+		const split = splitFm(text);
+		if (split) {
+			try {
+				const parsed: unknown = parseYaml(split.lines.slice(1, split.end).join('\n'));
+				fm = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
+			} catch {
+				fm = {};
+			}
+			body = split.lines.slice(split.end + 1).join('\n');
+		}
+		let title = file.basename;
+		const h1 = body.match(/^# (.+)$/m);
+		if (h1) {
+			title = h1[1] ?? title;
+			body = body.replace(/^# .+\n?/m, '');
+		}
+		title = cleanTitle(title);
+
+		// Frontmatter scalars only; a nested object or list isn't a usable value here.
+		const str = (v: unknown): string => (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? String(v) : '');
+		const prioNum = Number(fm.priority);
+		const prio = Number.isInteger(prioNum) && prioNum >= 0 && prioNum <= 4 ? prioNum : this.settings.priority;
+		const status = str(fm.status);
+		const type = str(fm.type);
+		const id = this.newId();
+		const target = `${this.settings.folder}/${id}.md`;
+		const oldPath = file.path;
+		const sources = Object.entries(this.app.metadataCache.resolvedLinks)
+			.filter(([src, targets]) => targets[oldPath] && src !== oldPath)
+			.map(([src]) => src);
+
+		this.busy.add(oldPath);
+		this.busy.add(target);
+		try {
+			await vault.modify(file, buildTicket({
+				id, title, body,
+				status: (STATUSES as readonly string[]).includes(status) ? status : 'open',
+				type: (TYPES as readonly string[]).includes(type) ? type : this.settings.type,
+				priority: prio,
+				assignee: str(fm.assignee) || this.settings.assignee,
+				externalRef: str(fm['external-ref']),
+				parent: str(fm.parent),
+				tags: flowList(fm.tags),
+				deps: flowList(fm.deps),
+				machine: str(fm.machine),
+			}));
+			if (!this.app.vault.getAbstractFileByPath(this.settings.folder)) await vault.createFolder(this.settings.folder);
+			await this.app.fileManager.renameFile(file, target); // updates links (alwaysUpdateLinks)
+		} finally {
+			this.busy.delete(oldPath);
+			this.busy.delete(target);
+		}
+
+		// Obsidian rewrote links to [[<id>]]; give them the title as display text.
+		for (const src of sources) {
+			const sf = vault.getAbstractFileByPath(src);
+			if (!(sf instanceof TFile)) continue;
+			await vault.process(sf, (t) => {
+				const out = t.replace(/(^|[^!])\[\[([^\]|#]+)(#[^\]|]*)?\]\]/g, (m: string, pre: string, lp: string, sub?: string) =>
+					this.resolveTicket(lp, src) === file ? `${pre}[[${lp}${sub || ''}|${title}]]` : m);
+				this.boxState.set(src, this.scanNote(out, src));
+				return out;
+			});
+		}
+		new Notice(`Ticket ${id}: ${title}`);
+	}
+
+	// ---------- sync ----------
+
+	async onNoteChanged(file: TFile, text: string): Promise<void> {
+		const cur = this.scanNote(text, file.path);
+		const prev = this.boxState.get(file.path);
+		if (!cur.size && !prev) return;
+		this.boxState.set(file.path, cur);
+		if (!prev) return; // first sighting: record only, act on later changes
+		for (const [tp, checked] of cur) {
+			if (!prev.has(tp) || prev.get(tp) === checked) continue;
+			const tf = this.app.vault.getAbstractFileByPath(tp);
+			if (!(tf instanceof TFile)) continue;
+			await this.app.vault.process(tf, (t) => {
+				const status = getField(t, 'status');
+				if (checked && status !== 'closed') return setField(t, 'status', 'closed');
+				if (!checked && status === 'closed') return setField(t, 'status', 'open');
+				return t;
+			});
+		}
+	}
+
+	async onTicketChanged(file: TFile, text: string): Promise<void> {
+		if (!getField(text, 'id')) return;
+		await this.ensureAlias(file, text);
+		await this.pushStatus(file, getField(text, 'status') === 'closed');
+	}
+
+	// Set every `- [?] [[ticket...]]` box in linking notes to match the ticket.
+	async pushStatus(ticket: TFile, closed: boolean): Promise<void> {
+		const want = (tp: string) => (tp === ticket.path ? closed : null);
+		for (const [src, targets] of Object.entries(this.app.metadataCache.resolvedLinks)) {
+			if (!targets[ticket.path]) continue;
+			const sf = this.app.vault.getAbstractFileByPath(src);
+			if (!(sf instanceof TFile) || this.inFolder(sf)) continue;
+			const text = await this.app.vault.read(sf);
+			const out = this.applyBoxes(text, src, want);
+			if (out !== text) {
+				await this.app.vault.process(sf, (t) => this.applyBoxes(t, src, want));
+			}
+			const state = this.boxState.get(src) || new Map<string, boolean>();
+			if (state.has(ticket.path) || out !== text) state.set(ticket.path, closed);
+			this.boxState.set(src, this.scanNote(out, src));
+		}
+	}
+
+	// want(ticketPath) -> true (tick) | false (untick) | null (leave). Only flips x <-> space,
+	// so other markers like [/] or [-] are left alone while the ticket is open.
+	applyBoxes(text: string, src: string, want: (ticketPath: string) => boolean | null): string {
+		return text.split('\n').map((line) => {
+			const m = line.match(CHECKBOX_LINK);
+			if (!m) return line;
+			const prefix = m[1] ?? '';
+			const t = this.resolveTicket(m[4] ?? '', src);
+			const w = t ? want(t.path) : null;
+			if (w === null) return line;
+			const isX = m[2] === 'x' || m[2] === 'X';
+			if (w && !isX) return prefix + 'x' + line.slice(prefix.length + 1);
+			if (!w && isX) return prefix + ' ' + line.slice(prefix.length + 1);
+			return line;
+		}).join('\n');
+	}
+
+	// Ticket status wins: used at startup, when edits may have happened elsewhere.
+	async reconcileAll(verbose: boolean): Promise<void> {
+		const status = new Map<string, boolean | null>();
+		let changed = 0;
+		for (const [src, targets] of Object.entries(this.app.metadataCache.resolvedLinks)) {
+			const ticketPaths = Object.keys(targets).filter((p) => p.startsWith(this.settings.folder + '/'));
+			const sf = this.app.vault.getAbstractFileByPath(src);
+			if (!ticketPaths.length || !(sf instanceof TFile) || this.inFolder(sf)) continue;
+			for (const tp of ticketPaths) {
+				if (status.has(tp)) continue;
+				const tf = this.app.vault.getAbstractFileByPath(tp);
+				status.set(tp, tf instanceof TFile ? getField(await this.app.vault.cachedRead(tf), 'status') === 'closed' : null);
+			}
+			const want = (tp: string) => (status.has(tp) ? status.get(tp)! : null);
+			const text = await this.app.vault.read(sf);
+			const out = this.applyBoxes(text, src, want);
+			this.boxState.set(src, this.scanNote(out, src));
+			if (out !== text) {
+				await this.app.vault.process(sf, (t) => this.applyBoxes(t, src, want));
+				changed++;
+			}
+		}
+		if (verbose) new Notice(`Tickets: ${changed} note${changed === 1 ? '' : 's'} updated`);
+	}
+
+	async ensureAlias(file: TFile, text: string): Promise<boolean> {
+		const title = titleOf(text);
+		if (!title) return false;
+		const want = JSON.stringify([title]);
+		const cur = getField(text, 'aliases');
+		if (cur === want) return false;
+		if (cur === '') return false; // block-style list written by hand: leave it
+		await this.app.vault.process(file, (t) => setField(t, 'aliases', want));
+		return true;
+	}
+
+	async backfillAliases(): Promise<void> {
+		let n = 0;
+		for (const f of this.app.vault.getMarkdownFiles()) {
+			if (!this.inFolder(f)) continue;
+			const text = await this.app.vault.read(f);
+			if (getField(text, 'id') && (await this.ensureAlias(f, text))) n++;
+		}
+		new Notice(`Tickets: aliases added/updated on ${n} ticket${n === 1 ? '' : 's'}`);
+	}
+
+	async saveSettings() {
+		await this.saveData(this.settings);
+	}
+}
