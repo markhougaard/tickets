@@ -89,6 +89,57 @@ export function setField(text: string, key: string, value: string): string {
 	return fm.lines.join('\n');
 }
 
+// List fields tk reads, and how each is written back inline.
+const LIST_KEYS: Record<string, 'plain' | 'json'> = { deps: 'plain', links: 'plain', tags: 'plain', aliases: 'json' };
+
+// One YAML scalar from a block list item: strips the quotes Obsidian adds around values
+// with special characters.
+function unquote(s: string): string {
+	const v = s.trim();
+	if (v.startsWith('"') && v.endsWith('"') && v.length >= 2) {
+		try {
+			return String(JSON.parse(v));
+		} catch {
+			return v.slice(1, -1);
+		}
+	}
+	if (v.startsWith("'") && v.endsWith("'") && v.length >= 2) return v.slice(1, -1).replace(/''/g, "'");
+	return v;
+}
+
+// Obsidian's own frontmatter writer (the Properties panel, a Bases Kanban drag,
+// processFrontMatter in other plugins) turns `deps: [a, b]` into a block list:
+//   deps:
+//     - a
+// tk can't read that: deps vanish from `tk ready`, tags from `tk ls -T`. This puts every
+// list field tk reads back on one line, and leaves every other line alone.
+export function inlineLists(text: string): string {
+	const fm = splitFm(text);
+	if (!fm) return text;
+	const front = fm.lines.slice(1, fm.end);
+	const out: string[] = [];
+	for (let i = 0; i < front.length; i++) {
+		const line = front[i] ?? '';
+		const m = line.match(/^([A-Za-z][\w-]*):[ \t]*$/);
+		const style = m ? LIST_KEYS[m[1] ?? ''] : undefined;
+		if (!m || !style) {
+			out.push(line);
+			continue;
+		}
+		const items: string[] = [];
+		while (i + 1 < front.length) {
+			const item = (front[i + 1] ?? '').match(/^[ \t]*-[ \t]+(.*)$/);
+			if (!item) break;
+			items.push(unquote(item[1] ?? ''));
+			i++;
+		}
+		const vals = items.filter(Boolean);
+		out.push(`${m[1]}: ${style === 'json' ? JSON.stringify(vals) : `[${vals.join(', ')}]`}`);
+	}
+	const result = [fm.lines[0] ?? '---', ...out, ...fm.lines.slice(fm.end)].join('\n');
+	return result === text ? text : result;
+}
+
 export function titleOf(text: string): string | null {
 	const fm = splitFm(text);
 	const body = fm ? fm.lines.slice(fm.end + 1) : text.split('\n');

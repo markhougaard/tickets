@@ -19,7 +19,7 @@
 import { Editor, Notice, Plugin, TAbstractFile, TFile, normalizePath, parseYaml } from 'obsidian';
 import {
 	CHECKBOX, CHECKBOX_LINK, LINK, LIST_ITEM, STATUSES, TYPES,
-	buildTicket, cleanTitle, flowList, getField, indentOf, lineContent, setField, splitFm, titleOf,
+	buildTicket, cleanTitle, flowList, getField, indentOf, inlineLists, lineContent, setField, splitFm, titleOf,
 } from './format';
 import { DEFAULT_SETTINGS, TicketsSettings, TicketsSettingTab, isValidPrefix, sanitize } from './settings';
 
@@ -29,6 +29,8 @@ export default class TicketsPlugin extends Plugin {
 	settings!: TicketsSettings;
 	boxState = new Map<string, BoxState>(); // notePath -> state
 	busy = new Set<string>();              // paths being converted
+	tkFixed = new Map<string, string>();   // ticket path -> text last written by keepTkFormat
+	tkFightNoticed = new Set<string>();    // ticket paths already warned about a format fight
 	queue: Promise<unknown> = Promise.resolve();
 
 	async onload() {
@@ -350,6 +352,7 @@ export default class TicketsPlugin extends Plugin {
 
 	async onTicketChanged(file: TFile, text: string): Promise<void> {
 		if (!getField(text, 'id')) return;
+		text = await this.keepTkFormat(file, text);
 		if (this.settings.titleAliases) await this.ensureAlias(file, text);
 		if (this.settings.syncCheckboxes) await this.pushStatus(file, getField(text, 'status') === 'closed');
 	}
@@ -412,6 +415,26 @@ export default class TicketsPlugin extends Plugin {
 			}
 		}
 		if (verbose) new Notice(`Tickets: ${changed} note${changed === 1 ? '' : 's'} updated`);
+	}
+
+	// Put block lists in a ticket's frontmatter back into tk's inline form (see inlineLists).
+	// Returns the text the ticket now has. If the only difference from what this method last
+	// wrote is the list style, another plugin is turning the lists back into blocks: back off
+	// instead of fighting it, and say so once.
+	async keepTkFormat(file: TFile, text: string): Promise<string> {
+		const fixed = inlineLists(text);
+		if (fixed === text) return text;
+		if (this.tkFixed.get(file.path) === fixed) {
+			if (!this.tkFightNoticed.has(file.path)) {
+				this.tkFightNoticed.add(file.path);
+				new Notice(`Tickets: something keeps rewriting the lists in ${file.basename} as block lists, which tk can't read. Left as is.`);
+			}
+			return text;
+		}
+		let out = text;
+		await this.app.vault.process(file, (t) => (out = inlineLists(t)));
+		this.tkFixed.set(file.path, out);
+		return out;
 	}
 
 	async ensureAlias(file: TFile, text: string): Promise<boolean> {

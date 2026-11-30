@@ -123,6 +123,22 @@ class Editor { constructor(f, lines, from, to) { this.f = f; this.lines = lines;
   const calloutAfterTick = files.get(paint).text.match(/status: .*/)[0];
   files.get(paint).text = files.get(paint).text.replace('status: closed', 'status: open'); await fire(files.get(paint).file);
 
+  // 11. Obsidian's frontmatter writer (a Bases Kanban drag, the Properties panel) rewrites lists
+  // as block lists: fixed. A plugin that only re-blocks them: left alone, one notice. A second
+  // real edit: fixed again.
+  const blockify = (t) => t.replace(/^(deps|links|tags|aliases): \[(.*)\]$/gm, (m, k, v) => {
+    const items = k === 'aliases' ? JSON.parse(`[${v}]`) : v.split(',').map((x) => x.trim()).filter(Boolean);
+    return items.length ? `${k}:\n${items.map((x) => `  - ${/[:#]/.test(x) ? JSON.stringify(x) : x}`).join('\n')}` : m;
+  });
+  put('Tickets/tix-blk1.md', '---\nid: tix-blk1\nstatus: open\ndeps: [tix-blk2]\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\ntags: [garden, gate]\naliases: ["Fix: the gate"]\n---\n# Fix: the gate\n');
+  const blk = files.get('Tickets/tix-blk1.md');
+  blk.text = blockify(blk.text).replace('status: open', 'status: in_progress'); await fire(blk.file);
+  const afterDrag = blk.text;
+  blk.text = blockify(blk.text); await fire(blk.file);
+  const afterReblock = blk.text;
+  blk.text = blockify(blk.text).replace('status: in_progress', 'status: closed'); await fire(blk.file);
+  const blockLists = { afterDrag, afterReblock, afterSecondDrag: blk.text };
+
   const out = {}; for (const [p, e] of [...files].sort()) out[p] = e.text;
-  console.log(JSON.stringify({ afterTick, calloutAfterTick, files: out, notices: notices.map((n) => n.replace(/^(tk bridge|Tickets): /, 'PREFIX: ')) }, null, 1));
+  console.log(JSON.stringify({ afterTick, calloutAfterTick, blockLists, files: out, notices: notices.map((n) => n.replace(/^(tk bridge|Tickets): /, 'PREFIX: ')) }, null, 1));
 })().catch((e) => { console.error(e); process.exit(1); });

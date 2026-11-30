@@ -1,6 +1,11 @@
 {
  "afterTick": "status: closed",
  "calloutAfterTick": "status: closed",
+ "blockLists": {
+  "afterDrag": "---\nid: tix-blk1\nstatus: in_progress\ndeps: [tix-blk2]\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\ntags: [garden, gate]\naliases: [\"Fix: the gate\"]\n---\n# Fix: the gate\n",
+  "afterReblock": "---\nid: tix-blk1\nstatus: in_progress\ndeps:\n  - tix-blk2\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\ntags:\n  - garden\n  - gate\naliases:\n  - \"Fix: the gate\"\n---\n# Fix: the gate\n",
+  "afterSecondDrag": "---\nid: tix-blk1\nstatus: closed\ndeps: [tix-blk2]\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\ntags: [garden, gate]\naliases: [\"Fix: the gate\"]\n---\n# Fix: the gate\n"
+ },
  "files": {
   "Callout.md": "> [!todo] Weekend\n> - [ ] [[mar-oz61|Order paint]]\n>   two coats\n> > - [x] [[mar-jb0l|Nested quote item]]\n> - [ ] [[mar-w19n|Call the plumber]]",
   "Index.md": "- [ ] [[mar-4sdx|Fix the gate]]\nsee [[mar-4sdx#Steps|Fix the gate]] and ![[mar-4sdx]]",
@@ -15,7 +20,8 @@
   "Tickets/mar-thby.md": "---\nid: mar-thby\nstatus: open\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\nassignee: Mark Hougaard\naliases: [\"nested\"]\n---\n# nested\n\nFrom [[Plan]]\n",
   "Tickets/mar-w19n.md": "---\nid: mar-w19n\nstatus: open\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\nassignee: Mark Hougaard\naliases: [\"Call the plumber\"]\n---\n# Call the plumber\n\nFrom [[Callout]]\n",
   "Tickets/mar-y7ns.md": "---\nid: mar-y7ns\nstatus: closed\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\nassignee: Mark Hougaard\naliases: [\"Done already\"]\n---\n# Done already\n\nFrom [[Plan]]\n",
-  "Tickets/mar-yanc.md": "---\nid: mar-yanc\nstatus: open\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\nassignee: Mark Hougaard\naliases: [\"shed light / soon\"]\n---\n# shed light / soon\n\nFrom [[Plan]]\n"
+  "Tickets/mar-yanc.md": "---\nid: mar-yanc\nstatus: open\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\nassignee: Mark Hougaard\naliases: [\"shed light / soon\"]\n---\n# shed light / soon\n\nFrom [[Plan]]\n",
+  "Tickets/tix-blk1.md": "---\nid: tix-blk1\nstatus: closed\ndeps: [tix-blk2]\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\ntags: [garden, gate]\naliases: [\"Fix: the gate\"]\n---\n# Fix: the gate\n"
  },
  "notices": [
   "Created 3 tickets",
@@ -28,6 +34,7 @@
   "PREFIX: aliases added/updated on 0 tickets",
   "Created 2 tickets",
   "Created ticket mar-w19n",
-  "Callout titles aren't turned into tickets"
+  "Callout titles aren't turned into tickets",
+  "PREFIX: something keeps rewriting the lists in tix-blk1 as block lists, which tk can't read. Left as is."
  ]
 }

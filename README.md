@@ -54,6 +54,36 @@ To re-align everything by hand, run **Sync ticket checkboxes from ticket status*
 
 Ticket files are named by ID, so each ticket stores its title in `aliases`, and the quick switcher finds it by title. **Add title aliases to every ticket** fills them in for existing tickets.
 
+### A Kanban board with Bases
+
+Obsidian 1.14 and later can show tickets as a Kanban board, with one column per status.
+Save this as `Tickets.base`:
+
+```yaml
+filters:
+  and:
+    - file.folder == "Tickets"
+views:
+  - type: kanban
+    name: Board
+    groupBy:
+      property: status
+      direction: DESC
+    order:
+      - aliases
+      - file.name
+      - deps
+      - tags
+```
+
+With `aliases` at the top, the cards show the ticket's title, and `DESC` puts the columns in
+the order open, in_progress, closed. Dragging a card to another column changes its status.
+
+Obsidian saves that change by rewriting the whole frontmatter, and turns lists like
+`deps: [a, b]` into `- a` blocks that `tk` can't read. Tickets puts them back on one line
+straight away, so the board, the Properties panel and other plugins are all safe to use on
+tickets.
+
 ## Ticket format
 
 ```markdown
@@ -86,7 +116,9 @@ Optional fields: `assignee`, `external-ref`, `parent`, `tags`.
 **Lists stay inline** (`deps: [a, b]`). For this reason the plugin edits frontmatter line
 by line, through Obsidian's `Vault.process`, instead of using Obsidian's
 `processFrontMatter`. That function would rewrite lists as `- a` blocks, which `tk` can't
-read. If you edit ticket frontmatter with other plugins, check that they keep lists inline.
+read. When something else does write block lists into a ticket (the Properties panel, a
+Bases board, another plugin), Tickets turns `deps`, `links`, `tags` and `aliases` back into
+inline lists. A plugin that keeps turning them back into blocks gets one notice, not a fight.
 
 ## Settings
 

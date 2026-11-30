@@ -58,6 +58,19 @@ describe('plugin on a fake vault', () => {
 		assert.ok(out.notices.includes("Callout titles aren't turned into tickets"));
 	});
 
+	for (const name of ['defaults', 'switches-off']) {
+		it(`${name}: block lists from Obsidian's writer go back to tk form, without fighting another plugin`, () => {
+			const out = run(cases[name] ?? null) as { blockLists: Record<string, string>; notices: string[] };
+			const { afterDrag, afterReblock, afterSecondDrag } = out.blockLists;
+			const tkForm = (status: string) =>
+				`---\nid: tix-blk1\nstatus: ${status}\ndeps: [tix-blk2]\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\ntags: [garden, gate]\naliases: ["Fix: the gate"]\n---\n# Fix: the gate\n`;
+			assert.equal(afterDrag, tkForm('in_progress'));
+			assert.match(afterReblock ?? '', /^deps:\n {2}- tix-blk2$/m); // left alone the second time
+			assert.equal(afterSecondDrag, tkForm('closed'));
+			assert.equal(out.notices.filter((n) => n.includes('keeps rewriting the lists')).length, 1);
+		});
+	}
+
 	it('switches off: no conversion on move, ticking does not close', () => {
 		const out = run(cases['switches-off'] ?? null) as { afterTick: string; calloutAfterTick: string; files: Record<string, string> };
 		assert.equal(out.afterTick, 'status: open');

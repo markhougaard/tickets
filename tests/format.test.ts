@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-	CHECKBOX, CHECKBOX_LINK, LIST_ITEM, buildTicket, cleanTitle, flowList, getField,
+	CHECKBOX, CHECKBOX_LINK, LIST_ITEM, buildTicket, cleanTitle, flowList, getField, inlineLists,
 	indentOf, lineContent, setField, splitFm, titleOf,
 } from '../src/format.ts';
 
@@ -156,5 +156,39 @@ describe('line patterns', () => {
 		assert.deepEqual('  * item'.match(LIST_ITEM)?.slice(1), ['  ', '*', 'item']);
 		assert.deepEqual('3) item'.match(LIST_ITEM)?.slice(1), ['', '3)', 'item']);
 		assert.equal('plain text'.match(LIST_ITEM), null);
+	});
+});
+
+describe('inlineLists', () => {
+	const inline = [
+		'---', 'id: tix-wtyq', 'status: open', 'deps: [tix-7qto]', 'links: []', 'created: 2026-11-30T15:16:44Z',
+		'type: bug', 'priority: 2', 'tags: [a, b]', 'aliases: ["Fix the gutter"]', '---', '# Fix the gutter', '',
+	].join('\n');
+	// What Obsidian 1.15's frontmatter writer made of it (captured in a real vault).
+	const block = [
+		'---', 'id: tix-wtyq', 'status: open', 'deps:', '  - tix-7qto', 'links: []', 'created: 2026-11-30T15:16:44Z',
+		'type: bug', 'priority: 2', 'tags:', '  - a', '  - b', 'aliases:', '  - Fix the gutter', '---', '# Fix the gutter', '',
+	].join('\n');
+
+	it("turns Obsidian's block lists back into tk's inline form", () => {
+		assert.equal(inlineLists(block), inline);
+	});
+
+	it('leaves a ticket already in tk form untouched', () => {
+		assert.equal(inlineLists(inline), inline);
+	});
+
+	it('unquotes items Obsidian quoted, and keeps them as JSON in aliases', () => {
+		const t = ['---', 'id: a', 'aliases:', '  - "Fix: the gate"', "  - 'it''s'", 'tags:', '- "x"', '---', ''].join('\n');
+		assert.equal(inlineLists(t), ['---', 'id: a', 'aliases: ["Fix: the gate","it\'s"]', 'tags: [x]', '---', ''].join('\n'));
+	});
+
+	it('writes an empty block as [] and leaves other keys and the body alone', () => {
+		const t = ['---', 'id: a', 'deps:', 'url:', '  - https://example.com', '---', 'deps:', '  - not frontmatter', ''].join('\n');
+		assert.equal(inlineLists(t), ['---', 'id: a', 'deps: []', 'url:', '  - https://example.com', '---', 'deps:', '  - not frontmatter', ''].join('\n'));
+	});
+
+	it('ignores text without frontmatter', () => {
+		assert.equal(inlineLists('deps:\n  - a'), 'deps:\n  - a');
 	});
 });

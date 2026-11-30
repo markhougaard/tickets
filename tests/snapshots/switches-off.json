@@ -1,6 +1,11 @@
 {
  "afterTick": "status: open",
  "calloutAfterTick": "status: open",
+ "blockLists": {
+  "afterDrag": "---\nid: tix-blk1\nstatus: in_progress\ndeps: [tix-blk2]\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\ntags: [garden, gate]\naliases: [\"Fix: the gate\"]\n---\n# Fix: the gate\n",
+  "afterReblock": "---\nid: tix-blk1\nstatus: in_progress\ndeps:\n  - tix-blk2\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\ntags:\n  - garden\n  - gate\naliases:\n  - \"Fix: the gate\"\n---\n# Fix: the gate\n",
+  "afterSecondDrag": "---\nid: tix-blk1\nstatus: closed\ndeps: [tix-blk2]\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\ntags: [garden, gate]\naliases: [\"Fix: the gate\"]\n---\n# Fix: the gate\n"
+ },
  "files": {
   "Callout.md": "> [!todo] Weekend\n> - [x] [[tix-4sdx|Order paint]]\n>   two coats\n> > - [x] [[tix-oz61|Nested quote item]]\n> - [ ] [[tix-jb0l|Call the plumber]]",
   "Index.md": "- [ ] [[Fix the gate]]\nsee [[Fix the gate#Steps]] and ![[Fix the gate]]",
@@ -10,6 +15,7 @@
   "Tickets/tix-3bbt.md": "---\nid: tix-3bbt\nstatus: open\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\naliases: [\"Call the electrician tomorrow\"]\n---\n# Call the electrician tomorrow\n\nFrom [[Plan]]\n",
   "Tickets/tix-4sdx.md": "---\nid: tix-4sdx\nstatus: open\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\n---\n# Order paint\n\nFrom [[Callout]]\n\ntwo coats\n",
   "Tickets/tix-ae1q.md": "---\nid: tix-ae1q\nstatus: open\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\naliases: [\"Buy long cables\"]\n---\n# Buy long cables\n\nFrom [[Plan]]\n\nbring the long ones\n",
+  "Tickets/tix-blk1.md": "---\nid: tix-blk1\nstatus: closed\ndeps: [tix-blk2]\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\ntags: [garden, gate]\naliases: [\"Fix: the gate\"]\n---\n# Fix: the gate\n",
   "Tickets/tix-jb0l.md": "---\nid: tix-jb0l\nstatus: open\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\n---\n# Call the plumber\n\nFrom [[Callout]]\n",
   "Tickets/tix-oz61.md": "---\nid: tix-oz61\nstatus: closed\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\n---\n# Nested quote item\n\nFrom [[Callout]]\n",
   "Tickets/tix-pyv7.md": "---\nid: tix-pyv7\nstatus: open\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\naliases: [\"Order disks\"]\n---\n# Order disks\n\nFrom [[Plan]]\n",
@@ -27,6 +33,7 @@
   "PREFIX: aliases added/updated on 6 tickets",
   "Created 2 tickets",
   "Created ticket tix-jb0l",
-  "Callout titles aren't turned into tickets"
+  "Callout titles aren't turned into tickets",
+  "PREFIX: something keeps rewriting the lists in tix-blk1 as block lists, which tk can't read. Left as is."
  ]
 }
