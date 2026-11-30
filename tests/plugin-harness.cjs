@@ -17,7 +17,7 @@ class PluginSettingTab { constructor(app, plugin) { this.app = app; this.plugin 
 class Setting {}
 function parseYaml(s) { const o = {}; for (const l of s.split('\n')) { const m = l.match(/^(\w[\w-]*):\s*(.*)$/); if (!m) continue; let v = m[2]; if (/^\[.*\]$/.test(v)) v = v.slice(1, -1).split(',').map((x) => x.trim()).filter(Boolean); else if (/^\d+$/.test(v)) v = Number(v); o[m[1]] = v; } return o; }
 function normalizePath(p) { p = p.replace(/[\\/\u00A0\u202F]+/g, '/').replace(/^\/+|\/+$/g, ''); return p === '' ? '/' : p.normalize('NFC'); }
-const stub = { normalizePath, Plugin, Notice, PluginSettingTab, Setting, parseYaml, TFile, TFolder, TAbstractFile, MarkdownView: class {}, ItemView: class {}, Keymap: { isModEvent: () => false } };
+const stub = { normalizePath, Plugin, Notice, PluginSettingTab, Setting, parseYaml, TFile, TFolder, TAbstractFile, MarkdownView: class {}, ItemView: class {}, FuzzySuggestModal: class {}, Keymap: { isModEvent: () => false } };
 const origLoad = Module._load;
 Module._load = function (req, ...rest) { return req === 'obsidian' ? stub : origLoad.call(this, req, ...rest); };
 
@@ -139,6 +139,19 @@ class Editor { constructor(f, lines, from, to) { this.f = f; this.lines = lines;
   blk.text = blockify(blk.text).replace('status: in_progress', 'status: closed'); await fire(blk.file);
   const blockLists = { afterDrag, afterReblock, afterSecondDrag: blk.text };
 
+  // 12. Add dependency and Start ticket, through the plugin's own methods (the picker is UI).
+  put('Tickets/tix-dep1.md', '---\nid: tix-dep1\nstatus: open\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\naliases: ["First"]\n---\n# First\n');
+  put('Tickets/tix-dep2.md', '---\nid: tix-dep2\nstatus: open\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\naliases: ["Second"]\n---\n# Second\n');
+  const d1 = files.get('Tickets/tix-dep1.md'), d2 = files.get('Tickets/tix-dep2.md');
+  const depScene = {
+    added: await plugin.addDependency(d1.file, 'tix-dep2'),
+    again: await plugin.addDependency(d1.file, 'tix-dep2'),
+    self: await plugin.addDependency(d1.file, 'tix-dep1'),
+    loop: await plugin.addDependency(d2.file, 'tix-dep1'),
+  };
+  await plugin.startTicket(d2.file);
+  depScene.first = d1.text; depScene.second = d2.text;
+
   const out = {}; for (const [p, e] of [...files].sort()) out[p] = e.text;
-  console.log(JSON.stringify({ afterTick, calloutAfterTick, blockLists, files: out, notices: notices.map((n) => n.replace(/^(tk bridge|Tickets): /, 'PREFIX: ')) }, null, 1));
+  console.log(JSON.stringify({ afterTick, calloutAfterTick, blockLists, depScene, files: out, notices: notices.map((n) => n.replace(/^(tk bridge|Tickets): /, 'PREFIX: ')) }, null, 1));
 })().catch((e) => { console.error(e); process.exit(1); });

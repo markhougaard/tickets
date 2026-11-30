@@ -83,3 +83,10 @@
 .tickets-ready .tickets-ready-icon.is-epic {
 	color: var(--color-purple);
 }
+
+/* Add dependency picker: second line under each ticket. */
+.tickets-dep-meta {
+	color: var(--text-faint);
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-smaller);
+}

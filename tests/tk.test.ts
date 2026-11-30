@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, readdirSync, mkdirSync, writeFileSync } from
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { blockedTickets, buildTicket, getField, readyTickets, setField, ticketInfo } from '../src/format.ts';
+import { addDep, blockedTickets, buildTicket, getField, readyTickets, setField, ticketInfo } from '../src/format.ts';
 
 function hasTk(): boolean {
 	try {
@@ -88,5 +88,19 @@ describe('tk compatibility', { skip: !hasTk() && 'tk not installed' }, () => {
 		const theirsBlocked = execFileSync('tk', ['blocked'], { cwd: dir, encoding: 'utf8', env: { ...process.env, TICKETS_DIR: rdir } });
 		assert.equal(mineBlocked, theirsBlocked);
 		assert.ok(mineBlocked.split('\n').length > 2);
+	});
+
+	it('a dep added by addDep is read by tk blocked and tk dep tree', () => {
+		const ddir = mkdtempSync(join(tmpdir(), 'tickets-dep-'));
+		const put = (id: string, deps: string[] = []) =>
+			writeFileSync(join(ddir, `${id}.md`), buildTicket({ id, title: `T ${id}`, status: 'open', deps, tags: [], type: 'task', priority: 2 }));
+		put('d-aaaa', ['d-bbbb']);
+		put('d-bbbb');
+		put('d-cccc');
+		const f = join(ddir, 'd-aaaa.md');
+		writeFileSync(f, addDep(readFileSync(f, 'utf8'), 'd-cccc'));
+		const run = (...args: string[]) => execFileSync('tk', args, { cwd: dir, encoding: 'utf8', env: { ...process.env, TICKETS_DIR: ddir } });
+		assert.match(run('blocked'), /^d-aaaa .* <- \[d-bbbb, d-cccc\]$/m);
+		assert.match(run('dep', 'tree', 'd-aaaa'), /d-cccc/);
 	});
 });

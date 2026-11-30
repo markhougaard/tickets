@@ -71,6 +71,20 @@ describe('plugin on a fake vault', () => {
 		});
 	}
 
+	it('Add dependency writes tk form and refuses duplicates, itself and loops; Start ticket sets in_progress', () => {
+		const out = run(null) as { depScene: Record<string, unknown>; notices: string[] };
+		const d = out.depScene;
+		assert.deepEqual([d.added, d.again, d.self, d.loop], [true, false, false, false]);
+		assert.match(String(d.first), /^deps: \[tix-dep2\]$/m);
+		assert.match(String(d.second), /^deps: \[\]$/m); // the loop was not added
+		assert.match(String(d.second), /^status: in_progress$/m);
+		assert.ok(out.notices.includes('First now waits on Second'));
+		assert.ok(out.notices.includes('Already waits on Second'));
+		assert.ok(out.notices.includes("A ticket can't depend on itself"));
+		assert.ok(out.notices.includes('Not added: it would make a loop (tix-dep2 → tix-dep1 → tix-dep2)'));
+		assert.ok(out.notices.includes('Started tix-dep2'));
+	});
+
 	it('switches off: no conversion on move, ticking does not close', () => {
 		const out = run(cases['switches-off'] ?? null) as { afterTick: string; calloutAfterTick: string; files: Record<string, string> };
 		assert.equal(out.afterTick, 'status: open');

@@ -16,11 +16,12 @@
  *
  * No Node APIs, so it runs on mobile too.
  */
-import { Editor, Notice, Plugin, TAbstractFile, TFile, normalizePath, parseYaml } from 'obsidian';
+import { Editor, MarkdownView, Notice, Plugin, TAbstractFile, TFile, normalizePath, parseYaml } from 'obsidian';
 import {
 	CHECKBOX, CHECKBOX_LINK, LINK, LIST_ITEM, STATUSES, TYPES,
-	TicketInfo, blockedTickets, buildTicket, cleanTitle, flowList, getField, indentOf, inlineLists, lineContent, readyTickets, setField, splitFm, ticketInfo, titleOf, unblockCounts,
+	TicketInfo, addDep, blockedTickets, buildTicket, depLoop, cleanTitle, flowList, getField, indentOf, inlineLists, lineContent, readyTickets, setField, splitFm, ticketInfo, titleOf, unblockCounts,
 } from './format';
+import { DepModal } from './dep-modal';
 import { READY_VIEW, ReadyView, type ListItem, type TicketLists } from './ready-view';
 import { DEFAULT_SETTINGS, TicketsSettings, TicketsSettingTab, isValidPrefix, sanitize } from './settings';
 
@@ -62,6 +63,28 @@ export default class TicketsPlugin extends Plugin {
 				const f = this.app.workspace.getActiveFile();
 				if (!f || f.extension !== 'md') return false;
 				if (!checking) void this.enqueue(() => this.convert(f));
+				return true;
+			},
+		});
+		this.addCommand({
+			id: 'add-dependency',
+			icon: 'lock',
+			name: 'Add dependency',
+			checkCallback: (checking: boolean) => {
+				const file = this.targetTicket();
+				if (!file) return false;
+				if (!checking) void this.enqueue(() => this.pickDependency(file));
+				return true;
+			},
+		});
+		this.addCommand({
+			id: 'start-ticket',
+			icon: 'play',
+			name: 'Start ticket',
+			checkCallback: (checking: boolean) => {
+				const file = this.targetTicket();
+				if (!file) return false;
+				if (!checking) void this.enqueue(() => this.startTicket(file));
 				return true;
 			},
 		});
@@ -122,16 +145,82 @@ export default class TicketsPlugin extends Plugin {
 
 	// ---------- ready view ----------
 
-	async lists(): Promise<TicketLists> {
+	async allTickets(): Promise<TicketInfo[]> {
 		const all: TicketInfo[] = [];
 		for (const f of this.app.vault.getMarkdownFiles()) {
 			if (!this.inFolder(f)) continue;
 			const t = ticketInfo(await this.app.vault.cachedRead(f), f.path);
 			if (t) all.push(t);
 		}
+		return all;
+	}
+
+	async lists(): Promise<TicketLists> {
+		const all = await this.allTickets();
 		const unblocks = unblockCounts(all);
 		const add = (t: TicketInfo & { openDeps?: string[] }): ListItem => ({ ...t, openDeps: t.openDeps ?? [], unblocks: unblocks.get(t.id) ?? 0 });
 		return { ready: readyTickets(all).map(add), blocked: blockedTickets(all).map(add) };
+	}
+
+	// ---------- add dependency / start ticket ----------
+
+	// The ticket open in the editor, or else the first ticket linked on the cursor's line.
+	targetTicket(): TFile | null {
+		const active = this.app.workspace.getActiveFile();
+		const notePath = active?.path;
+		if (this.inFolder(active)) return active;
+		const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+		if (!notePath || !view) return null;
+		const line = view.editor.getLine(view.editor.getCursor().line);
+		for (const m of line.matchAll(LINK)) {
+			const t = this.resolveTicket(m[2] ?? '', notePath);
+			if (t) return t;
+		}
+		return null;
+	}
+
+	async pickDependency(file: TFile): Promise<void> {
+		const all = await this.allTickets();
+		const self = all.find((t) => t.path === file.path);
+		if (!self) return void new Notice('Not a ticket');
+		const choices = all.filter((t) => t.id !== self.id && t.status !== 'closed' && !self.deps.includes(t.id));
+		if (!choices.length) return void new Notice('No other open ticket to depend on');
+		new DepModal(this.app, choices, (t) => void this.enqueue(() => this.addDependency(file, t.id))).open();
+	}
+
+	// Make the ticket in `file` wait on `dep`. Refuses itself, and anything that would close a
+	// loop of deps; leaves an existing dep alone. Returns whether deps changed.
+	async addDependency(file: TFile, dep: string): Promise<boolean> {
+		const all = await this.allTickets();
+		const self = all.find((t) => t.path === file.path);
+		if (!self) return false;
+		if (dep === self.id) {
+			new Notice("A ticket can't depend on itself");
+			return false;
+		}
+		const loop = depLoop(all, self.id, dep);
+		if (loop) {
+			new Notice(`Not added: it would make a loop (${[self.id, ...loop].join(' → ')})`);
+			return false;
+		}
+		let changed = false;
+		await this.app.vault.process(file, (t) => {
+			const out = addDep(t, dep);
+			changed = out !== t;
+			return out;
+		});
+		const depTitle = all.find((t) => t.id === dep)?.title || dep;
+		new Notice(changed ? `${self.title || self.id} now waits on ${depTitle}` : `Already waits on ${depTitle}`);
+		return changed;
+	}
+
+	async startTicket(file: TFile): Promise<void> {
+		let before = '';
+		await this.app.vault.process(file, (t) => {
+			before = getField(t, 'status') ?? '';
+			return before === 'in_progress' ? t : setField(t, 'status', 'in_progress');
+		});
+		new Notice(before === 'in_progress' ? 'Already in progress' : `Started ${file.basename}`);
 	}
 
 	async openReadyView(): Promise<void> {

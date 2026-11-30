@@ -80,6 +80,17 @@ prefix) and its place in the dependency chain:
 
 P0 and P1 are highlighted. Colours come from the theme, so they follow light and dark mode.
 
+### Dependencies and starting work
+
+- **Add dependency** opens a search over the open tickets (by title or ID) and makes the
+  current ticket wait on the one chosen. The new dep is written inline, the way `tk dep`
+  writes it. A ticket can't depend on itself, and a dep that would close a loop is refused,
+  with the loop shown.
+- **Start ticket** sets the status to `in_progress`, like `tk start`.
+
+Each works on the ticket open in the editor, or, from any other note, on the ticket linked on
+the cursor's line, such as a checklist item.
+
 ### A Kanban board with Bases
 
 Obsidian 1.14 and later can show tickets as a Kanban board, with one column per status.

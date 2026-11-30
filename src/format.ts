@@ -192,6 +192,38 @@ export function blockedTickets(all: TicketInfo[]): (TicketInfo & { openDeps: str
 		.sort((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
+// ---------- dependency edits ----------
+
+// deps with `dep` appended, in tk's inline form; the text is unchanged if it's already there.
+export function addDep(text: string, dep: string): string {
+	const cur = (getField(text, 'deps') ?? '').replace(/[[\]\s]/g, '').split(',').filter(Boolean);
+	if (cur.includes(dep)) return text;
+	return setField(text, 'deps', `[${[...cur, dep].join(', ')}]`);
+}
+
+// Making `from` depend on `to` closes a loop when `from` can already be reached from `to`
+// by following deps. Returns that chain (to, ..., from), or null when there is no loop.
+export function depLoop(all: TicketInfo[], from: string, to: string): string[] | null {
+	const deps = new Map(all.map((t) => [t.id, t.deps]));
+	const prev = new Map<string, string>([[to, '']]);
+	const queue = [to];
+	while (queue.length) {
+		const id = queue.shift()!;
+		if (id === from) {
+			const path = [id];
+			for (let p = prev.get(id); p; p = prev.get(p)) path.unshift(p);
+			return path;
+		}
+		for (const d of deps.get(id) ?? []) {
+			if (!prev.has(d)) {
+				prev.set(d, id);
+				queue.push(d);
+			}
+		}
+	}
+	return null;
+}
+
 // How many unfinished tickets wait on each ticket (list it in their deps). Closed tickets
 // wait on nothing.
 export function unblockCounts(all: TicketInfo[]): Map<string, number> {

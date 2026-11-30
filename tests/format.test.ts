@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-	CHECKBOX, CHECKBOX_LINK, LIST_ITEM, buildTicket, cleanTitle, flowList, getField, blockedTickets, filterTickets, inlineLists, readyTickets, shortId, ticketInfo, unblockCounts,
+	CHECKBOX, CHECKBOX_LINK, LIST_ITEM, buildTicket, cleanTitle, flowList, getField, addDep, blockedTickets, depLoop, filterTickets, inlineLists, readyTickets, shortId, ticketInfo, unblockCounts,
 	indentOf, lineContent, setField, splitFm, titleOf,
 } from '../src/format.ts';
 
@@ -251,5 +251,25 @@ describe('ready tickets', () => {
 
 	it('a later ticket with the same ID wins, as in tk', () => {
 		assert.deepEqual(readyTickets([t('a', 'open'), t('a', 'closed')]), []);
+	});
+});
+
+describe('dependency edits', () => {
+	const ticket = (deps: string) => `---\nid: a\nstatus: open\ndeps: ${deps}\nlinks: []\ntype: task\npriority: 2\n---\n# A\n`;
+	const t = (id: string, deps: string[] = []) =>
+		ticketInfo(buildTicket({ id, title: id, status: 'open', deps, tags: [], type: 'task', priority: 2 }))!;
+
+	it('addDep appends in tk form, skips a duplicate and leaves other lines alone', () => {
+		assert.equal(addDep(ticket('[]'), 'b'), ticket('[b]'));
+		assert.equal(addDep(ticket('[b]'), 'c'), ticket('[b, c]'));
+		assert.equal(addDep(ticket('[b, c]'), 'b'), ticket('[b, c]'));
+	});
+
+	it('depLoop finds the chain that a new dep would close', () => {
+		const all = [t('a', ['b']), t('b', ['c']), t('c'), t('d')];
+		assert.equal(depLoop(all, 'a', 'd'), null);
+		assert.deepEqual(depLoop(all, 'b', 'a'), ['a', 'b']); // a waits on b already
+		assert.deepEqual(depLoop(all, 'c', 'a'), ['a', 'b', 'c']); // a -> b -> c
+		assert.equal(depLoop(all, 'd', 'c'), null);
 	});
 });

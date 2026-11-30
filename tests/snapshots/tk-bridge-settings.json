@@ -6,6 +6,14 @@
   "afterReblock": "---\nid: tix-blk1\nstatus: in_progress\ndeps:\n  - tix-blk2\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\ntags:\n  - garden\n  - gate\naliases:\n  - \"Fix: the gate\"\n---\n# Fix: the gate\n",
   "afterSecondDrag": "---\nid: tix-blk1\nstatus: closed\ndeps: [tix-blk2]\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\ntags: [garden, gate]\naliases: [\"Fix: the gate\"]\n---\n# Fix: the gate\n"
  },
+ "depScene": {
+  "added": true,
+  "again": false,
+  "self": false,
+  "loop": false,
+  "first": "---\nid: tix-dep1\nstatus: open\ndeps: [tix-dep2]\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\naliases: [\"First\"]\n---\n# First\n",
+  "second": "---\nid: tix-dep2\nstatus: in_progress\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\naliases: [\"Second\"]\n---\n# Second\n"
+ },
  "files": {
   "Callout.md": "> [!todo] Weekend\n> - [ ] [[mar-oz61|Order paint]]\n>   two coats\n> > - [x] [[mar-jb0l|Nested quote item]]\n> - [ ] [[mar-w19n|Call the plumber]]",
   "Index.md": "- [ ] [[mar-4sdx|Fix the gate]]\nsee [[mar-4sdx#Steps|Fix the gate]] and ![[mar-4sdx]]",
@@ -21,7 +29,9 @@
   "Tickets/mar-w19n.md": "---\nid: mar-w19n\nstatus: open\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\nassignee: Mark Hougaard\naliases: [\"Call the plumber\"]\n---\n# Call the plumber\n\nFrom [[Callout]]\n",
   "Tickets/mar-y7ns.md": "---\nid: mar-y7ns\nstatus: closed\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\nassignee: Mark Hougaard\naliases: [\"Done already\"]\n---\n# Done already\n\nFrom [[Plan]]\n",
   "Tickets/mar-yanc.md": "---\nid: mar-yanc\nstatus: open\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\nassignee: Mark Hougaard\naliases: [\"shed light / soon\"]\n---\n# shed light / soon\n\nFrom [[Plan]]\n",
-  "Tickets/tix-blk1.md": "---\nid: tix-blk1\nstatus: closed\ndeps: [tix-blk2]\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\ntags: [garden, gate]\naliases: [\"Fix: the gate\"]\n---\n# Fix: the gate\n"
+  "Tickets/tix-blk1.md": "---\nid: tix-blk1\nstatus: closed\ndeps: [tix-blk2]\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\ntags: [garden, gate]\naliases: [\"Fix: the gate\"]\n---\n# Fix: the gate\n",
+  "Tickets/tix-dep1.md": "---\nid: tix-dep1\nstatus: open\ndeps: [tix-dep2]\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\naliases: [\"First\"]\n---\n# First\n",
+  "Tickets/tix-dep2.md": "---\nid: tix-dep2\nstatus: in_progress\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\naliases: [\"Second\"]\n---\n# Second\n"
  },
  "notices": [
   "Created 3 tickets",
@@ -35,6 +45,11 @@
   "Created 2 tickets",
   "Created ticket mar-w19n",
   "Callout titles aren't turned into tickets",
-  "PREFIX: something keeps rewriting the lists in tix-blk1 as block lists, which tk can't read. Left as is."
+  "PREFIX: something keeps rewriting the lists in tix-blk1 as block lists, which tk can't read. Left as is.",
+  "First now waits on Second",
+  "Already waits on Second",
+  "A ticket can't depend on itself",
+  "Not added: it would make a loop (tix-dep2 → tix-dep1 → tix-dep2)",
+  "Started tix-dep2"
  ]
 }
