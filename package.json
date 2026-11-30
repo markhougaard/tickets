@@ -9,9 +9,15 @@
 		"dev": "node esbuild.config.mjs",
 		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
 		"version": "node version-bump.mjs && git add manifest.json versions.json",
-		"lint": "eslint ."
+		"lint": "eslint .",
+		"test": "npm run build && node --import tsx --test tests/*.test.ts",
+		"test:unit": "node --import tsx --test tests/format.test.ts tests/tk.test.ts"
 	},
-	"keywords": ["obsidian", "tickets", "tk"],
+	"keywords": [
+		"obsidian",
+		"tickets",
+		"tk"
+	],
 	"author": "Mark Hougaard",
 	"license": "MIT",
 	"devDependencies": {
@@ -23,6 +29,7 @@
 		"globals": "^17.6.0",
 		"jiti": "^2.6.1",
 		"obsidian": "^1.14.4",
+		"tsx": "^4.23.15",
 		"typescript": "^5.8.3",
 		"typescript-eslint": "^8.59.1"
 	}

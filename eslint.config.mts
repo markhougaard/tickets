@@ -13,6 +13,8 @@ export default defineConfig(
 		'package.json',
 		'package-lock.json',
 		'tsconfig.json',
+		'tests/plugin-harness.cjs',
+		'tests/snapshots',
 	]),
 	{
 		languageOptions: {
@@ -29,4 +31,14 @@ export default defineConfig(
 		},
 	},
 	...obsidianmd.configs.recommended,
+	// Tests run in Node, not in Obsidian: Node modules are fine there, and node:test's
+	// describe()/it() return promises the runner awaits itself.
+	{
+		files: ['tests/**/*.ts'],
+		languageOptions: { globals: { ...globals.node } },
+		rules: {
+			'obsidianmd/no-nodejs-modules': 'off',
+			'@typescript-eslint/no-floating-promises': 'off',
+		},
+	},
 );

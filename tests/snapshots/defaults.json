@@ -1,0 +1,25 @@
+{
+ "afterTick": "status: closed",
+ "files": {
+  "Index.md": "- [ ] [[tix-4sdx|Fix the gate]]\nsee [[tix-4sdx#Steps|Fix the gate]] and ![[tix-4sdx]]",
+  "Plan.md": "# Plan\n- [ ] [[tix-ae1q|Buy cables]]\n  bring the long ones\n  - [ ] [[tix-thby|nested]]\n- [x] [[tix-y7ns|Done already]]\n- [ ] [[x|linked]]",
+  "Plan2.md": "- [ ] [[tix-3bbt|Call the electrician tomorrow]]\nplease fix the [[tix-yanc|shed light / soon]]\n## Heading\n3. [ ] [[tix-pyv7|Order disks]]",
+  "Tickets/tix-3bbt.md": "---\nid: tix-3bbt\nstatus: open\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\naliases: [\"Call the electrician tomorrow\"]\n---\n# Call the electrician tomorrow\n\nFrom [[Plan]]\n",
+  "Tickets/tix-4sdx.md": "---\nid: tix-4sdx\nstatus: open\ndeps: [mar-zzzz]\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: bug\npriority: 1\ntags: [garden, gate]\nmachine: pi4\naliases: [\"Fix the gate\"]\n---\n# Fix the gate\n\nIt sticks.\n\n***\n\n## Steps\n- oil\n",
+  "Tickets/tix-ae1q.md": "---\nid: tix-ae1q\nstatus: open\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\naliases: [\"Buy long cables\"]\n---\n# Buy long cables\n\nFrom [[Plan]]\n\nbring the long ones\n",
+  "Tickets/tix-pyv7.md": "---\nid: tix-pyv7\nstatus: open\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\naliases: [\"Order disks\"]\n---\n# Order disks\n\nFrom [[Plan]]\n",
+  "Tickets/tix-thby.md": "---\nid: tix-thby\nstatus: open\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\naliases: [\"nested\"]\n---\n# nested\n\nFrom [[Plan]]\n",
+  "Tickets/tix-y7ns.md": "---\nid: tix-y7ns\nstatus: closed\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\naliases: [\"Done already\"]\n---\n# Done already\n\nFrom [[Plan]]\n",
+  "Tickets/tix-yanc.md": "---\nid: tix-yanc\nstatus: open\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\naliases: [\"shed light / soon\"]\n---\n# shed light / soon\n\nFrom [[Plan]]\n"
+ },
+ "notices": [
+  "Created 3 tickets",
+  "Created ticket tix-3bbt",
+  "Created ticket tix-yanc",
+  "Headings aren't turned into tickets",
+  "Created ticket tix-pyv7",
+  "Ticket tix-4sdx: Fix the gate",
+  "PREFIX: 0 notes updated",
+  "PREFIX: aliases added/updated on 0 tickets"
+ ]
+}

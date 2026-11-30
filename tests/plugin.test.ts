@@ -1,0 +1,45 @@
+// Runs the built main.js (npm run build first; npm test does) against the fake Obsidian in
+// plugin-harness.cjs and compares the resulting vault with the committed snapshots.
+// tk-bridge-settings.json was checked to be identical to tk-bridge 0.1.0's output, so it pins
+// the plugin's behaviour for existing users. To update a snapshot after an intended change:
+//   SETTINGS='...' node tests/plugin-harness.cjs main.js > tests/snapshots/<name>.json
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { describe, it } from 'node:test';
+
+const cases: Record<string, object | null> = {
+	'tk-bridge-settings': { prefix: 'mar', assignee: 'Mark Hougaard' },
+	defaults: null,
+	'switches-off': { syncCheckboxes: false, convertOnMove: false, titleAliases: false, folder: '/Tickets/', prefix: 'bad-' },
+};
+
+function run(settings: object | null): unknown {
+	const env = { ...process.env, SETTINGS: settings ? JSON.stringify(settings) : '' };
+	return JSON.parse(execFileSync(process.execPath, ['tests/plugin-harness.cjs', 'main.js'], { env, encoding: 'utf8' }));
+}
+
+describe('plugin on a fake vault', () => {
+	for (const [name, settings] of Object.entries(cases)) {
+		it(`matches snapshot: ${name}`, () => {
+			const expected: unknown = JSON.parse(readFileSync(`tests/snapshots/${name}.json`, 'utf8'));
+			assert.deepEqual(run(settings), expected);
+		});
+	}
+
+	it('defaults: tix IDs, no assignee, aliases on', () => {
+		const out = run(null) as { files: Record<string, string> };
+		const tickets = Object.keys(out.files).filter((p) => p.startsWith('Tickets/'));
+		assert.ok(tickets.length > 0 && tickets.every((p) => /^Tickets\/tix-[a-z0-9]{4}\.md$/.test(p)));
+		for (const p of tickets) {
+			assert.doesNotMatch(out.files[p] ?? '', /^assignee:/m);
+			assert.match(out.files[p] ?? '', /^aliases: \[/m);
+		}
+	});
+
+	it('switches off: no conversion on move, ticking does not close', () => {
+		const out = run(cases['switches-off'] ?? null) as { afterTick: string; files: Record<string, string> };
+		assert.equal(out.afterTick, 'status: open');
+		assert.ok('Tickets/Fix the gate.md' in out.files);
+	});
+});

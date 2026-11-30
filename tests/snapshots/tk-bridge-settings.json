@@ -1,0 +1,25 @@
+{
+ "afterTick": "status: closed",
+ "files": {
+  "Index.md": "- [ ] [[mar-4sdx|Fix the gate]]\nsee [[mar-4sdx#Steps|Fix the gate]] and ![[mar-4sdx]]",
+  "Plan.md": "# Plan\n- [ ] [[mar-ae1q|Buy cables]]\n  bring the long ones\n  - [ ] [[mar-thby|nested]]\n- [x] [[mar-y7ns|Done already]]\n- [ ] [[x|linked]]",
+  "Plan2.md": "- [ ] [[mar-3bbt|Call the electrician tomorrow]]\nplease fix the [[mar-yanc|shed light / soon]]\n## Heading\n3. [ ] [[mar-pyv7|Order disks]]",
+  "Tickets/mar-3bbt.md": "---\nid: mar-3bbt\nstatus: open\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\nassignee: Mark Hougaard\naliases: [\"Call the electrician tomorrow\"]\n---\n# Call the electrician tomorrow\n\nFrom [[Plan]]\n",
+  "Tickets/mar-4sdx.md": "---\nid: mar-4sdx\nstatus: open\ndeps: [mar-zzzz]\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: bug\npriority: 1\nassignee: Mark Hougaard\ntags: [garden, gate]\nmachine: pi4\naliases: [\"Fix the gate\"]\n---\n# Fix the gate\n\nIt sticks.\n\n***\n\n## Steps\n- oil\n",
+  "Tickets/mar-ae1q.md": "---\nid: mar-ae1q\nstatus: open\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\nassignee: Mark Hougaard\naliases: [\"Buy long cables\"]\n---\n# Buy long cables\n\nFrom [[Plan]]\n\nbring the long ones\n",
+  "Tickets/mar-pyv7.md": "---\nid: mar-pyv7\nstatus: open\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\nassignee: Mark Hougaard\naliases: [\"Order disks\"]\n---\n# Order disks\n\nFrom [[Plan]]\n",
+  "Tickets/mar-thby.md": "---\nid: mar-thby\nstatus: open\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\nassignee: Mark Hougaard\naliases: [\"nested\"]\n---\n# nested\n\nFrom [[Plan]]\n",
+  "Tickets/mar-y7ns.md": "---\nid: mar-y7ns\nstatus: closed\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\nassignee: Mark Hougaard\naliases: [\"Done already\"]\n---\n# Done already\n\nFrom [[Plan]]\n",
+  "Tickets/mar-yanc.md": "---\nid: mar-yanc\nstatus: open\ndeps: []\nlinks: []\ncreated: 2026-11-30T12:00:00Z\ntype: task\npriority: 2\nassignee: Mark Hougaard\naliases: [\"shed light / soon\"]\n---\n# shed light / soon\n\nFrom [[Plan]]\n"
+ },
+ "notices": [
+  "Created 3 tickets",
+  "Created ticket mar-3bbt",
+  "Created ticket mar-yanc",
+  "Headings aren't turned into tickets",
+  "Created ticket mar-pyv7",
+  "Ticket mar-4sdx: Fix the gate",
+  "PREFIX: 0 notes updated",
+  "PREFIX: aliases added/updated on 0 tickets"
+ ]
+}
